@@ -141,6 +141,10 @@ export async function transcribeWithLocalWhisper(audio16k: Float32Array): Promis
     headers: { 'Content-Type': 'application/octet-stream' },
     body: audio16k.buffer as ArrayBuffer,
   });
+  const ct = res.headers.get('content-type') || '';
+  if (!ct.includes('application/json')) {
+    throw new Error('Local Whisper mic server is active on localhost/tunnel mode. On static GitHub Pages, type your question or click any spoken preset!');
+  }
   const data = (await res.json()) as { text?: string; error?: string };
   if (!res.ok || data.error) {
     throw new Error(data.error || `Local transcription failed (${res.status})`);
