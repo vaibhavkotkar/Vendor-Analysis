@@ -10,12 +10,33 @@ import {
   Legend,
 } from 'recharts';
 import { Clock, FileWarning, Landmark, ShieldCheck } from 'lucide-react';
-import { DATA, formatCr, formatLakhsOrCr } from '../data/dataService';
+import {
+  DATA,
+  formatCr,
+  formatLakhsOrCr,
+  computeFilteredSnapshot,
+  getFilteredAgeingBuckets,
+  getFilteredDiscrepancyReasons,
+} from '../data/dataService';
+import type { GlobalFilters } from '../types/analytics';
 
-export const FinancePage: React.FC = () => {
-  const ct = DATA.controlTotals;
-  const di = DATA.discrepancyImpact;
-  const openBuckets = DATA.ageingBuckets.filter((b) => b.bucket !== 'Settled');
+interface FinancePageProps {
+  filters: GlobalFilters;
+}
+
+export const FinancePage: React.FC<FinancePageProps> = ({ filters }) => {
+  const snap = computeFilteredSnapshot(filters);
+  const openBuckets = getFilteredAgeingBuckets(filters);
+  const discrepancyReasons = getFilteredDiscrepancyReasons(filters);
+  const filteredExceptions = DATA.exceptions.invoiceExceptions.filter((inv) => {
+    if (filters.year !== 'ALL' && inv.year !== filters.year) return false;
+    if (filters.region !== 'ALL' && inv.region !== filters.region) return false;
+    if (filters.category !== 'ALL' && inv.category !== filters.category) return false;
+    if (filters.tier !== 'ALL' && inv.vendorTier !== filters.tier) return false;
+    return true;
+  });
+
+  const penaltyDays = (snap.avgDaysWithDiscrepancy - snap.avgDaysWithoutDiscrepancy).toFixed(1);
 
   return (
     <div className="space-y-6">
@@ -23,7 +44,7 @@ export const FinancePage: React.FC = () => {
         <div>
           <h1 className="font-display text-2xl font-extrabold tracking-tight">Accounts Payable, Cash Flow & MSME Compliance</h1>
           <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
-            FR-04 Automated 3-Way Match, FR-05 Statutory 45-Day MSME Tracker & FR-06 5% Retention Ledger
+            FR-04 Automated 3-Way Match, FR-05 Statutory 45-Day MSME Tracker & FR-06 5% Retention Ledger ({snap.invoiceCount.toLocaleString('en-IN')} Invoices)
           </p>
         </div>
       </div>
@@ -35,9 +56,9 @@ export const FinancePage: React.FC = () => {
             <span>Open Accounts Payable</span>
             <Landmark className="h-4 w-4 text-amber-500" />
           </div>
-          <div className="text-2xl font-display font-extrabold font-mono-num">{formatCr(ct.outstandingCr)}</div>
+          <div className="text-2xl font-display font-extrabold font-mono-num">{formatCr(snap.outstandingCr)}</div>
           <div className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-            Out of {formatCr(ct.invoicedCr)} invoiced ({formatCr(ct.paidCr)} paid)
+            Out of {formatCr(snap.invoicedCr)} invoiced ({formatCr(snap.paidCr)} paid)
           </div>
         </div>
 
@@ -46,9 +67,9 @@ export const FinancePage: React.FC = () => {
             <span>5% Retention Held (DLP)</span>
             <ShieldCheck className="h-4 w-4 text-sky-500" />
           </div>
-          <div className="text-2xl font-display font-extrabold font-mono-num">{formatCr(ct.retentionCr)}</div>
+          <div className="text-2xl font-display font-extrabold font-mono-num">{formatCr(snap.retentionCr)}</div>
           <div className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-            TDS Deducted: {formatCr(ct.tdsCr)}
+            TDS Deducted: {formatCr(snap.tdsCr)}
           </div>
         </div>
 
@@ -57,9 +78,9 @@ export const FinancePage: React.FC = () => {
             <span>MSME Overdue Exposure</span>
             <Clock className="h-4 w-4 text-rose-500" />
           </div>
-          <div className="text-2xl font-display font-extrabold font-mono-num text-rose-500">{formatCr(di.msmeOverdueCr)}</div>
+          <div className="text-2xl font-display font-extrabold font-mono-num text-rose-500">{formatCr(snap.msmeOverdueCr)}</div>
           <div className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-            {di.msmeOverdueCount.toLocaleString('en-IN')} overdue MSME invoices (&gt;45d statutory risk)
+            {snap.msmeOverdueCount.toLocaleString('en-IN')} overdue MSME invoices (&gt;45d statutory risk)
           </div>
         </div>
 
@@ -69,10 +90,10 @@ export const FinancePage: React.FC = () => {
             <FileWarning className="h-4 w-4 text-amber-500" />
           </div>
           <div className="text-2xl font-display font-extrabold font-mono-num">
-            {di.avgDaysWithDiscrepancy}d <span className="text-sm font-normal opacity-70">vs {di.avgDaysWithoutDiscrepancy}d</span>
+            {snap.avgDaysWithDiscrepancy}d <span className="text-sm font-normal opacity-70">vs {snap.avgDaysWithoutDiscrepancy}d</span>
           </div>
           <div className="text-xs mt-1" style={{ color: 'var(--text-muted)' }}>
-            +{(di.avgDaysWithDiscrepancy - di.avgDaysWithoutDiscrepancy).toFixed(1)} extra days when invoice has discrepancy
+            +{penaltyDays} extra days when invoice has discrepancy
           </div>
         </div>
       </div>
@@ -82,7 +103,7 @@ export const FinancePage: React.FC = () => {
         <div className="surface-card rounded-2xl p-5">
           <h2 className="font-display text-base font-bold">AP Ageing Buckets (Open Payables & MSME Share)</h2>
           <p className="text-xs mb-4" style={{ color: 'var(--text-muted)' }}>
-            Unpaid balances across Not Due and 1–90+ Days Overdue buckets
+            Filtered unpaid balances across Not Due and 1–90+ Days Overdue buckets
           </p>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
@@ -110,11 +131,11 @@ export const FinancePage: React.FC = () => {
         <div className="surface-card rounded-2xl p-5">
           <h2 className="font-display text-base font-bold">3-Way Match Discrepancy Breakdown (FR-04)</h2>
           <p className="text-xs mb-4" style={{ color: 'var(--text-muted)' }}>
-            7.0% of 37,148 invoices flagged — root causes blocking automated settlement
+            {snap.kpis[10]?.display} of filtered invoices flagged — root causes blocking automated settlement
           </p>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={DATA.discrepancyReasons} layout="vertical" margin={{ left: 10, right: 20 }}>
+              <BarChart data={discrepancyReasons} layout="vertical" margin={{ left: 10, right: 20 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
                 <XAxis type="number" tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} />
                 <YAxis type="category" dataKey="reason" width={165} tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} />
@@ -136,9 +157,11 @@ export const FinancePage: React.FC = () => {
 
       {/* 3-Way Match & MSME Priority Exception Queue */}
       <div className="surface-card rounded-2xl p-5">
-        <h2 className="font-display text-base font-bold mb-1">Priority AP Exception & MSME Escalation Queue</h2>
+        <h2 className="font-display text-base font-bold mb-1">
+          Priority AP Exception & MSME Escalation Queue ({filteredExceptions.length})
+        </h2>
         <p className="text-xs mb-4" style={{ color: 'var(--text-muted)' }}>
-          Top unpaid invoices with active 3-way match discrepancies or MSME statutory overdue risk
+          Top unpaid invoices matching active filters with 3-way match discrepancies or MSME statutory overdue risk
         </p>
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
@@ -155,7 +178,7 @@ export const FinancePage: React.FC = () => {
               </tr>
             </thead>
             <tbody>
-              {DATA.exceptions.invoiceExceptions.slice(0, 20).map((inv) => (
+              {filteredExceptions.slice(0, 20).map((inv) => (
                 <tr key={inv.invoiceId} className="border-b hover:bg-sky-500/5" style={{ borderColor: 'var(--border-subtle)' }}>
                   <td className="py-2.5 pr-3 font-mono-num font-semibold text-sky-500">{inv.invoiceId}</td>
                   <td className="py-2.5 pr-3">
@@ -170,6 +193,13 @@ export const FinancePage: React.FC = () => {
                   <td className="py-2.5">{inv.reason === 'None' ? 'MSME Statutory Ageing' : inv.reason}</td>
                 </tr>
               ))}
+              {filteredExceptions.length === 0 && (
+                <tr>
+                  <td colSpan={8} className="py-6 text-center" style={{ color: 'var(--text-muted)' }}>
+                    No invoice exceptions match the current filter slice.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

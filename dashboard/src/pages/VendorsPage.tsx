@@ -10,7 +10,7 @@ import {
   Cell,
 } from 'recharts';
 import { Award, Search, ShieldAlert, X, Download } from 'lucide-react';
-import { DATA, formatCr, getFilteredVendors } from '../data/dataService';
+import { DATA, formatCr, getFilteredVendors, getFilteredDefectReasons, computeFilteredSnapshot } from '../data/dataService';
 import type { GlobalFilters, VendorRecord } from '../types/analytics';
 
 interface VendorsPageProps {
@@ -24,6 +24,8 @@ export const VendorsPage: React.FC<VendorsPageProps> = ({ filters }) => {
   const [selectedVendor, setSelectedVendor] = useState<VendorRecord | null>(null);
 
   const baseVendors = getFilteredVendors(filters);
+  const defectReasons = getFilteredDefectReasons(filters);
+  const snap = computeFilteredSnapshot(filters);
 
   const bandCounts = useMemo(() => {
     const counts = {
@@ -124,13 +126,13 @@ export const VendorsPage: React.FC<VendorsPageProps> = ({ filters }) => {
           <div>
             <h2 className="font-display text-base font-bold">Material Rejection & Defect Root Causes (FR-04 / QA Gate)</h2>
             <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-              Total rejected units across 35,000 POs driving 0.67% rejection rate
+              Rejected units across {snap.poCount.toLocaleString('en-IN')} filtered POs (Rejection rate: {snap.rejRatePct}%)
             </p>
           </div>
         </div>
         <div className="h-56">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={DATA.defectReasons}>
+            <BarChart data={defectReasons}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
               <XAxis dataKey="reason" tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} />
               <YAxis tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} />
@@ -144,7 +146,7 @@ export const VendorsPage: React.FC<VendorsPageProps> = ({ filters }) => {
                 }}
               />
               <Bar dataKey="rejectedQty" name="Rejected Qty" radius={[6, 6, 0, 0]}>
-                {DATA.defectReasons.map((_, i) => (
+                {defectReasons.map((_, i) => (
                   <Cell key={i} fill={['#f43f5e', '#f59e0b', '#fb7185', '#38bdf8', '#a78bfa', '#10b981'][i % 6]} />
                 ))}
               </Bar>

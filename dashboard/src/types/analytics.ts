@@ -247,18 +247,24 @@ export interface AnalyticsDataset {
   yearCategory: { year: string; category: string; spendCr: number; ppvCr: number; poCount: number }[];
   mlMatrix: Record<string, { total: number; delayProbPct: number; avgDelayDays: number }>;
   cube: CubeCell[];
+  monthlyCube: [string, string, string, string, string, number, number, number, number][];
+  ageingCube: [string, string, string, string, string, number, number, number][];
+  defectCube: [string, string, string, string, string, number, number][];
+  discCube: [string, string, string, string, string, number, number][];
+  auditCube: [string, string, string, string, string, number, number][];
+  approvalCube: [string, string, string, string, string, number, number, number, number][];
   exceptions: {
     highPpvPOs: {
-      poId: string; date: string; vendorId: string; vendorName: string; vendorTier: string;
+      poId: string; date: string; year: string; region: string; vendorId: string; vendorName: string; vendorTier: string;
       projectId: string; category: string; itemName: string; spendINR: number; ppvINR: number;
       isEmergency: boolean; approvalLevel: string; buyer: string; delayDays: number;
     }[];
     emergencyPOs: {
-      poId: string; date: string; vendorId: string; vendorName: string; projectId: string;
+      poId: string; date: string; year: string; region: string; vendorTier: string; vendorId: string; vendorName: string; projectId: string;
       category: string; spendINR: number; ppvINR: number; approvalLevel: string; buyer: string;
     }[];
     invoiceExceptions: {
-      invoiceId: string; poId: string; vendorId: string; vendorName: string; msme: boolean;
+      invoiceId: string; poId: string; year: string; region: string; category: string; vendorTier: string; vendorId: string; vendorName: string; msme: boolean;
       projectId: string; invoiceDate: string; dueDate: string; grossINR: number;
       outstandingINR: number; overdueDays: number; status: string; discrepancy: boolean; reason: string;
     }[];
@@ -291,6 +297,18 @@ export interface CubeCell {
   rejQ: number;
   qS: number;
   qC: number;
+  mPo: number;
+  mDel: number;
+  mDlS: number;
+  mDlC: number;
+  mOtY: number;
+  mOtD: number;
+  nmPo: number;
+  nmDel: number;
+  nmDlS: number;
+  nmDlC: number;
+  nmOtY: number;
+  nmOtD: number;
   inv: number;
   invG: number;
   invB: number;
@@ -298,12 +316,20 @@ export interface CubeCell {
   out: number;
   ovd: number;
   ret: number;
+  tds: number;
   disc: number;
+  dDayS: number;
+  dDayC: number;
+  cDayS: number;
+  cDayC: number;
   dpoS: number;
   dpoW: number;
   msT: number;
   msO: number;
+  msOvdCnt: number;
+  msOvdINR: number;
   aud: number;
   audP: number;
+  audS: number;
   inc: number;
 }

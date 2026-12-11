@@ -12,7 +12,16 @@ import {
   Cell,
 } from 'recharts';
 import { AlertOctagon, Download, Flame, Layers } from 'lucide-react';
-import { DATA, formatCr, formatLakhsOrCr, computeFilteredSnapshot } from '../data/dataService';
+import {
+  DATA,
+  formatCr,
+  formatLakhsOrCr,
+  computeFilteredSnapshot,
+  getFilteredParetoVendors,
+  getFilteredApprovalLevels,
+  getFilteredVendors,
+  hasActiveFilters,
+} from '../data/dataService';
 import type { GlobalFilters } from '../types/analytics';
 
 interface SpendPageProps {
@@ -23,19 +32,31 @@ export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
   const [exceptionTab, setExceptionTab] = useState<'ppv' | 'emergency'>('ppv');
   const snap = computeFilteredSnapshot(filters);
   const categories = snap.categories;
-  const paretoData = DATA.vendors.slice(0, 40).map((v) => ({
-    rank: `#${v.rank}`,
-    name: v.name.split(' ')[0],
-    fullName: v.name,
-    spendCr: v.spendCr,
-    cumSpendPct: v.cumSpendPct,
-  }));
+  const paretoData = getFilteredParetoVendors(filters);
+  const approvalLevels = getFilteredApprovalLevels(filters);
+  const filteredVendors = getFilteredVendors(filters);
+  const top20Cnt = Math.max(1, Math.ceil(filteredVendors.length * 0.2));
+  const sliceVendorTotal = filteredVendors.reduce((s, v) => s + v.spendCr, 0) || 1;
+  const sliceTop20Share = Math.round(
+    (filteredVendors.slice(0, top20Cnt).reduce((s, v) => s + v.spendCr, 0) / sliceVendorTotal) * 1000,
+  ) / 10;
+
+  const matchEx = (row: { year: string; region: string; category: string; vendorTier: string }) => {
+    if (filters.year !== 'ALL' && row.year !== filters.year) return false;
+    if (filters.region !== 'ALL' && row.region !== filters.region) return false;
+    if (filters.category !== 'ALL' && row.category !== filters.category) return false;
+    if (filters.tier !== 'ALL' && row.vendorTier !== filters.tier) return false;
+    return true;
+  };
+
+  const highPpvList = DATA.exceptions.highPpvPOs.filter(matchEx);
+  const emergList = DATA.exceptions.emergencyPOs.filter(matchEx);
 
   const exportCsv = () => {
     const rows =
       exceptionTab === 'ppv'
-        ? DATA.exceptions.highPpvPOs.map((p) => `${p.poId},${p.date},"${p.vendorName}",${p.projectId},"${p.category}",${p.spendINR},${p.ppvINR},${p.isEmergency},${p.approvalLevel}`)
-        : DATA.exceptions.emergencyPOs.map((p) => `${p.poId},${p.date},"${p.vendorName}",${p.projectId},"${p.category}",${p.spendINR},${p.ppvINR},${p.approvalLevel},${p.buyer}`);
+        ? highPpvList.map((p) => `${p.poId},${p.date},"${p.vendorName}",${p.projectId},"${p.category}",${p.spendINR},${p.ppvINR},${p.isEmergency},${p.approvalLevel}`)
+        : emergList.map((p) => `${p.poId},${p.date},"${p.vendorName}",${p.projectId},"${p.category}",${p.spendINR},${p.ppvINR},${p.approvalLevel},${p.buyer}`);
     const header =
       exceptionTab === 'ppv'
         ? 'PO_ID,Date,Vendor,Project,Category,Spend_INR,PPV_INR,Emergency,Approval\n'
@@ -58,12 +79,15 @@ export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
             Category rate-card leakage, 80/20 vendor Pareto concentration, and FR-01 / FR-02 maverick emergency controls
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-500/15 text-sky-500 border border-sky-500/30">
+            Slice Spend: {formatCr(snap.poSpendCr)}
+          </span>
           <span className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-500 border border-rose-500/30">
             Slice PPV Leakage: {formatCr(snap.ppvCr, true)}
           </span>
           <span className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-500 border border-amber-500/30">
-            Top 20% Vendors = {DATA.controlTotals.top20SpendSharePct}% Spend
+            Top 20% Vendors = {hasActiveFilters(filters) ? sliceTop20Share : DATA.controlTotals.top20SpendSharePct}% Spend
           </span>
         </div>
       </div>
@@ -74,7 +98,7 @@ export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
           <div className="flex items-center justify-between mb-3">
             <div>
               <h2 className="font-display text-base font-bold">Spend (₹ Cr) by BOQ Category</h2>
-              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>12 construction material & service categories</p>
+              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Filtered across {categories.length} active construction categories</p>
             </div>
             <Layers className="h-4 w-4 text-sky-500" />
           </div>
@@ -150,9 +174,9 @@ export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
       {/* Pareto 80/20 Curve + Approval Levels */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <div className="surface-card rounded-2xl p-5 xl:col-span-2">
-          <h2 className="font-display text-base font-bold">Pareto 80/20 Vendor Spend Concentration (Top 40 Suppliers)</h2>
+          <h2 className="font-display text-base font-bold">Pareto 80/20 Vendor Spend Concentration ({filteredVendors.length} Matching Vendors)</h2>
           <p className="text-xs mb-4" style={{ color: 'var(--text-muted)' }}>
-            Top {DATA.controlTotals.top20VendorCount} vendors (20%) account for {DATA.controlTotals.top20SpendSharePct}% of total procurement spend
+            Top {top20Cnt} vendors (20% of slice) account for {hasActiveFilters(filters) ? sliceTop20Share : DATA.controlTotals.top20SpendSharePct}% of filtered vendor spend
           </p>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
@@ -180,10 +204,10 @@ export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
         <div className="surface-card rounded-2xl p-5 space-y-4">
           <div>
             <h2 className="font-display text-base font-bold">Approval Level Governance</h2>
-            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>PO Spend & Emergency rate by sign-off authority</p>
+            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Filtered PO Spend & Emergency rate by authority</p>
           </div>
           <div className="space-y-3">
-            {DATA.approvalLevels.map((lvl) => (
+            {approvalLevels.map((lvl) => (
               <div key={lvl.level} className="surface-elevated rounded-xl p-3.5">
                 <div className="flex items-center justify-between mb-1">
                   <span className="text-sm font-bold">{lvl.level}</span>
@@ -214,7 +238,7 @@ export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
                 exceptionTab === 'ppv' ? 'bg-sky-500 text-white' : 'surface-elevated'
               }`}
             >
-              Top PPV Leakage POs ({DATA.exceptions.highPpvPOs.length})
+              Top PPV Leakage POs ({highPpvList.length})
             </button>
             <button
               onClick={() => setExceptionTab('emergency')}
@@ -222,7 +246,7 @@ export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
                 exceptionTab === 'emergency' ? 'bg-amber-500 text-white' : 'surface-elevated'
               }`}
             >
-              High-Value Emergency POs ({DATA.exceptions.emergencyPOs.length})
+              High-Value Emergency POs ({emergList.length})
             </button>
             <button
               onClick={exportCsv}
@@ -249,7 +273,7 @@ export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
               </tr>
             </thead>
             <tbody>
-              {(exceptionTab === 'ppv' ? DATA.exceptions.highPpvPOs.slice(0, 20) : DATA.exceptions.emergencyPOs.slice(0, 20)).map((row) => (
+              {(exceptionTab === 'ppv' ? highPpvList.slice(0, 20) : emergList.slice(0, 20)).map((row) => (
                 <tr key={row.poId} className="border-b hover:bg-sky-500/5" style={{ borderColor: 'var(--border-subtle)' }}>
                   <td className="py-2.5 pr-3 font-mono-num font-semibold text-sky-500">{row.poId}</td>
                   <td className="py-2.5 pr-3 font-mono-num">{row.date}</td>
@@ -262,6 +286,13 @@ export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
                   <td className="py-2.5">{row.buyer}</td>
                 </tr>
               ))}
+              {(exceptionTab === 'ppv' ? highPpvList : emergList).length === 0 && (
+                <tr>
+                  <td colSpan={9} className="py-6 text-center" style={{ color: 'var(--text-muted)' }}>
+                    No high-value exceptions match the current filter slice.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>

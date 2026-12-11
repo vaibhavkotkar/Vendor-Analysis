@@ -13,7 +13,13 @@ import {
   Cell,
 } from 'recharts';
 import { CloudRain, HardHat, Search, ShieldAlert } from 'lucide-react';
-import { DATA, formatCr, getFilteredProjects } from '../data/dataService';
+import {
+  formatCr,
+  getFilteredProjects,
+  getFilteredVendors,
+  computeFilteredSnapshot,
+  getFilteredAuditOutcomes,
+} from '../data/dataService';
 import type { GlobalFilters } from '../types/analytics';
 
 interface RiskPageProps {
@@ -22,21 +28,22 @@ interface RiskPageProps {
 
 export const RiskPage: React.FC<RiskPageProps> = ({ filters }) => {
   const [search, setSearch] = useState('');
+  const snap = computeFilteredSnapshot(filters);
+  const auditOutcomes = getFilteredAuditOutcomes(filters);
+  const fr08Vendors = getFilteredVendors(filters).filter((v) => v.fr08Alert);
+
   const projects = getFilteredProjects(filters).filter((p) => {
     const q = search.trim().toLowerCase();
     if (!q) return true;
     return p.id.toLowerCase().includes(q) || p.name.toLowerCase().includes(q) || p.city.toLowerCase().includes(q) || p.type.toLowerCase().includes(q);
   });
 
-  const mc = DATA.monsoonComparison;
-  const fr08Vendors = DATA.vendors.filter((v) => v.fr08Alert);
-
   return (
     <div className="space-y-6">
       <div>
         <h1 className="font-display text-2xl font-extrabold tracking-tight">Projects, Monsoon Impact & Site EHS Governance</h1>
         <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
-          60 construction site portfolios, FR-07 Monsoon Buffer Planner (Jun–Sep), and FR-08 EHS Auto-Hold Alerts
+          {projects.length} matching construction sites, FR-07 Monsoon Buffer Planner (Jun–Sep), and FR-08 EHS Auto-Hold Alerts
         </p>
       </div>
 
@@ -49,14 +56,14 @@ export const RiskPage: React.FC<RiskPageProps> = ({ filters }) => {
               <div>
                 <h2 className="font-display text-base font-bold">Monsoon (Jun–Sep) vs Non-Monsoon Delay Days by Category</h2>
                 <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                  Delay probability rises from {mc.nonMonsoon.delayProbPct}% to {mc.monsoon.delayProbPct}% during monsoon • OTIF drops to {mc.monsoon.otifPct}%
+                  Delay probability rises from {snap.nonMonsoonDelayProbPct}% to {snap.monsoonDelayProbPct}% during monsoon • Monsoon OTIF: {snap.monsoonOtifPct}%
                 </p>
               </div>
             </div>
           </div>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={DATA.categories.slice(0, 8)}>
+              <BarChart data={snap.categories.slice(0, 8)}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
                 <XAxis
                   dataKey="category"
@@ -85,23 +92,23 @@ export const RiskPage: React.FC<RiskPageProps> = ({ filters }) => {
           <div>
             <div className="flex items-center gap-2 mb-1">
               <HardHat className="h-4 w-4 text-amber-500" />
-              <h2 className="font-display text-base font-bold">Site Audit Outcomes ({DATA.controlTotals.auditCount.toLocaleString('en-IN')})</h2>
+              <h2 className="font-display text-base font-bold">Site Audit Outcomes ({snap.auditCount.toLocaleString('en-IN')})</h2>
             </div>
             <p className="text-xs mb-2" style={{ color: 'var(--text-muted)' }}>
-              Avg Score: {DATA.discrepancyImpact.avgOverallAuditScore}/100 • Total Incidents: {DATA.discrepancyImpact.totalIncidents}
+              Avg Score: {snap.avgAuditScore}/100 • Total Incidents: {snap.totalIncidents}
             </p>
             <div className="h-48">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
-                    data={DATA.auditOutcomes}
+                    data={auditOutcomes}
                     dataKey="count"
                     nameKey="outcome"
                     innerRadius={45}
                     outerRadius={75}
                     paddingAngle={3}
                   >
-                    {DATA.auditOutcomes.map((_, i) => (
+                    {auditOutcomes.map((_, i) => (
                       <Cell key={i} fill={['#10b981', '#f59e0b', '#f43f5e'][i % 3]} />
                     ))}
                   </Pie>
@@ -119,7 +126,7 @@ export const RiskPage: React.FC<RiskPageProps> = ({ filters }) => {
             </div>
           </div>
           <div className="space-y-2 text-xs">
-            {DATA.auditOutcomes.map((ao, i) => (
+            {auditOutcomes.map((ao, i) => (
               <div key={ao.outcome} className="flex items-center justify-between surface-elevated rounded-xl px-3 py-2">
                 <span className="flex items-center gap-2">
                   <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: ['#10b981', '#f59e0b', '#f43f5e'][i % 3] }} />
@@ -137,7 +144,7 @@ export const RiskPage: React.FC<RiskPageProps> = ({ filters }) => {
         <div className="flex items-center gap-2 mb-3">
           <ShieldAlert className="h-4 w-4 text-rose-500" />
           <h2 className="font-display text-base font-bold">
-            FR-08 EHS & Quality Auto-Suspension Watchlist ({fr08Vendors.length} Triggered Vendors)
+            FR-08 EHS & Quality Auto-Suspension Watchlist ({fr08Vendors.length} Triggered Vendors in Slice)
           </h2>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -159,16 +166,21 @@ export const RiskPage: React.FC<RiskPageProps> = ({ filters }) => {
               </div>
             </div>
           ))}
+          {fr08Vendors.length === 0 && (
+            <div className="col-span-full text-xs py-4 text-center" style={{ color: 'var(--text-muted)' }}>
+              No FR-08 risk-triggered vendors in the active filter slice.
+            </div>
+          )}
         </div>
       </div>
 
-      {/* 60 Projects Portfolio Table */}
+      {/* Projects Portfolio Table */}
       <div className="surface-card rounded-2xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div>
-            <h2 className="font-display text-base font-bold">60-Project Portfolio Budget Burn & Supply Health</h2>
+            <h2 className="font-display text-base font-bold">Project Portfolio Budget Burn & Supply Health ({projects.length})</h2>
             <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-              Contract budget vs PO spend, OTIF, PPV, and retention across all active & completed sites
+              Contract budget vs PO spend, OTIF, PPV, and retention across filtered sites
             </p>
           </div>
           <div className="relative w-64">

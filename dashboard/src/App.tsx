@@ -56,9 +56,9 @@ export function App() {
       {activeTab === 'overview' && <OverviewPage filters={filters} onNavigate={setActiveTab} />}
       {activeTab === 'spend' && <SpendPage filters={filters} />}
       {activeTab === 'vendors' && <VendorsPage filters={filters} />}
-      {activeTab === 'finance' && <FinancePage />}
+      {activeTab === 'finance' && <FinancePage filters={filters} />}
       {activeTab === 'risk' && <RiskPage filters={filters} />}
-      {activeTab === 'analytics' && <AdvancedAnalyticsPage />}
+      {activeTab === 'analytics' && <AdvancedAnalyticsPage filters={filters} />}
       {activeTab === 'brd' && <BrdPage />}
 
       {/* Interactive AI Video Presentation Player with Live Filter & Page Automation */}

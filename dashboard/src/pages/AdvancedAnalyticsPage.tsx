@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ResponsiveContainer,
   ScatterChart,
@@ -13,14 +13,25 @@ import {
   Legend,
 } from 'recharts';
 import { BrainCircuit, Calculator, TrendingUp, AlertTriangle, CheckCircle2, Sparkles } from 'lucide-react';
-import { DATA, formatCr } from '../data/dataService';
+import { DATA, formatCr, getFilteredVendors, computeFilteredSnapshot } from '../data/dataService';
+import type { GlobalFilters } from '../types/analytics';
 
-export const AdvancedAnalyticsPage: React.FC = () => {
-  // 1. ML Delivery Delay Predictor State
-  const [mlTier, setMlTier] = useState('Tier-3 Standard');
-  const [mlCategory, setMlCategory] = useState('Cement & Ready-Mix Concrete');
+interface AdvancedAnalyticsPageProps {
+  filters: GlobalFilters;
+}
+
+export const AdvancedAnalyticsPage: React.FC<AdvancedAnalyticsPageProps> = ({ filters }) => {
+  const snap = computeFilteredSnapshot(filters);
+  // 1. ML Delivery Delay Predictor State (syncs with global filter when set)
+  const [mlTier, setMlTier] = useState(filters.tier !== 'ALL' ? filters.tier : 'Tier-3 Standard');
+  const [mlCategory, setMlCategory] = useState(filters.category !== 'ALL' ? filters.category : 'Cement & Ready-Mix Concrete');
   const [mlMonsoon, setMlMonsoon] = useState(true);
   const [mlEmergency, setMlEmergency] = useState(false);
+
+  useEffect(() => {
+    if (filters.tier !== 'ALL') setMlTier(filters.tier);
+    if (filters.category !== 'ALL') setMlCategory(filters.category);
+  }, [filters.tier, filters.category]);
 
   const mlPrediction = useMemo(() => {
     const key = `${mlTier}|${mlMonsoon ? 'M' : 'N'}|${mlEmergency ? 'E' : 'P'}|${mlCategory}`;
@@ -53,10 +64,10 @@ export const AdvancedAnalyticsPage: React.FC = () => {
   const [dynamicDiscountPct, setDynamicDiscountPct] = useState(30);
 
   const simResults = useMemo(() => {
-    const total3YrSpend = DATA.controlTotals.poSpendCr;
+    const total3YrSpend = snap.poSpendCr || DATA.controlTotals.poSpendCr;
     const annualSpend = total3YrSpend / 3;
-    const annualPpv = 15.9 / 3;
-    const annualEmergSpend = annualSpend * 0.128;
+    const annualPpv = Math.max(0, snap.ppvCr) / 3;
+    const annualEmergSpend = annualSpend * (snap.emergPct / 100);
     const tier34AnnualSpend = annualSpend * 0.213;
 
     // 1. Emergency PO premium reduction (~9% avg premium eliminated)
@@ -83,15 +94,24 @@ export const AdvancedAnalyticsPage: React.FC = () => {
   }, [emergReductionPct, tailConsolidationPct, ppvCapEffectivenessPct, dynamicDiscountPct]);
 
   // 3. Commodity Price Inflation Explorer
-  const [selectedCat, setSelectedCat] = useState('ALL');
+  const [selectedCat, setSelectedCat] = useState(filters.category);
+  useEffect(() => {
+    setSelectedCat(filters.category);
+  }, [filters.category]);
+
   const inflationItems = useMemo(() => {
     return DATA.materials
       .filter((m) => (selectedCat === 'ALL' ? true : m.category === selectedCat))
       .slice(0, 25);
   }, [selectedCat]);
 
+  const filteredPriceCategories = useMemo(() => {
+    if (filters.category !== 'ALL') return DATA.categories.filter((c) => c.category === filters.category);
+    return DATA.categories.slice(0, 7);
+  }, [filters.category]);
+
   const scatterVendors = useMemo(() => {
-    return DATA.vendors.map((v) => ({
+    return getFilteredVendors(filters).map((v) => ({
       name: v.name,
       id: v.id,
       spendCr: v.spendCr,
@@ -99,7 +119,7 @@ export const AdvancedAnalyticsPage: React.FC = () => {
       otifPct: v.otifPct,
       tier: v.tier,
     }));
-  }, []);
+  }, [filters]);
 
   return (
     <div className="space-y-6">
@@ -311,7 +331,7 @@ export const AdvancedAnalyticsPage: React.FC = () => {
           </div>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={DATA.categories.slice(0, 7)}>
+              <BarChart data={filteredPriceCategories}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
                 <XAxis
                   dataKey="category"

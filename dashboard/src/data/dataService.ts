@@ -1,7 +1,7 @@
 import rawData from './analyticsData.json';
 import type { AnalyticsDataset, GlobalFilters, KpiItem } from '../types/analytics';
 
-export const DATA: AnalyticsDataset = rawData as AnalyticsDataset;
+export const DATA: AnalyticsDataset = rawData as unknown as AnalyticsDataset;
 
 export function formatCr(cr: number, showSign = false): string {
   const abs = Math.abs(cr);
@@ -27,33 +27,6 @@ export function formatNum(n: number): string {
   return n.toLocaleString('en-IN');
 }
 
-export function getFilteredMonthly(filters: GlobalFilters) {
-  return DATA.monthlySeries.filter((m) => (filters.year === 'ALL' ? true : m.year === filters.year));
-}
-
-export function getFilteredVendors(filters: GlobalFilters) {
-  return DATA.vendors.filter((v) => {
-    if (filters.region !== 'ALL' && v.region !== filters.region) return false;
-    if (filters.category !== 'ALL' && v.category !== filters.category) return false;
-    if (filters.tier !== 'ALL' && v.tier !== filters.tier) return false;
-    return true;
-  });
-}
-
-export function getFilteredProjects(filters: GlobalFilters) {
-  return DATA.projects.filter((p) => {
-    if (filters.region !== 'ALL' && p.region !== filters.region) return false;
-    return true;
-  });
-}
-
-export function getFilteredCategories(filters: GlobalFilters) {
-  if (filters.category !== 'ALL') {
-    return DATA.categories.filter((c) => c.category === filters.category);
-  }
-  return DATA.categories;
-}
-
 export function hasActiveFilters(filters: GlobalFilters): boolean {
   return (
     filters.year !== 'ALL' ||
@@ -67,6 +40,167 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 const r2 = (n: number) => Math.round(n * 100) / 100;
 const toCr = (inr: number) => r2(inr / 1e7);
 
+function matchDim(y: string, r: string, c: string, t: string, filters: GlobalFilters): boolean {
+  if (filters.year !== 'ALL' && y !== filters.year) return false;
+  if (filters.region !== 'ALL' && r !== filters.region) return false;
+  if (filters.category !== 'ALL' && c !== filters.category) return false;
+  if (filters.tier !== 'ALL' && t !== filters.tier) return false;
+  return true;
+}
+
+export function getFilteredMonthly(filters: GlobalFilters) {
+  if (!hasActiveFilters(filters)) {
+    return DATA.monthlySeries;
+  }
+  if (filters.region === 'ALL' && filters.category === 'ALL' && filters.tier === 'ALL') {
+    return DATA.monthlySeries.filter((m) => m.year === filters.year);
+  }
+  const map = new Map<string, { ym: string; spendCr: number; emergSpendCr: number; otY: number; otD: number }>();
+  for (const row of DATA.monthlyCube) {
+    const [ym, y, r, c, t, sp, emSp, otY, otD] = row;
+    if (!matchDim(y, r, c, t, filters)) continue;
+    const prev = map.get(ym) || { ym, spendCr: 0, emergSpendCr: 0, otY: 0, otD: 0 };
+    prev.spendCr += sp;
+    prev.emergSpendCr += emSp;
+    prev.otY += otY;
+    prev.otD += otD;
+    map.set(ym, prev);
+  }
+  return Array.from(map.values())
+    .sort((a, b) => a.ym.localeCompare(b.ym))
+    .map((m) => ({
+      ym: m.ym,
+      spendCr: r2(m.spendCr),
+      emergSpendCr: r2(m.emergSpendCr),
+      otifPct: m.otD > 0 ? r1((m.otY / m.otD) * 100) : 0,
+    }));
+}
+
+export function getFilteredVendors(filters: GlobalFilters) {
+  return DATA.vendors.filter((v) => {
+    if (filters.region !== 'ALL' && v.region !== filters.region) return false;
+    if (filters.category !== 'ALL' && v.category !== filters.category) return false;
+    if (filters.tier !== 'ALL' && v.tier !== filters.tier) return false;
+    return true;
+  });
+}
+
+export function getFilteredParetoVendors(filters: GlobalFilters) {
+  const list = getFilteredVendors(filters);
+  const total = list.reduce((s, v) => s + v.spendCr, 0) || 1;
+  let cum = 0;
+  return list.slice(0, 40).map((v, i) => {
+    cum += v.spendCr;
+    return {
+      rank: `#${i + 1}`,
+      name: v.name.split(' ')[0],
+      fullName: v.name,
+      spendCr: v.spendCr,
+      cumSpendPct: r1((cum / total) * 100),
+    };
+  });
+}
+
+export function getFilteredProjects(filters: GlobalFilters) {
+  return DATA.projects.filter((p) => {
+    if (filters.region !== 'ALL' && p.region !== filters.region) return false;
+    return true;
+  });
+}
+
+export function getFilteredAgeingBuckets(filters: GlobalFilters) {
+  if (!hasActiveFilters(filters)) {
+    return DATA.ageingBuckets.filter((b) => b.bucket !== 'Settled');
+  }
+  const ORDER = ['Not Due', '1-30 Days Overdue', '31-60 Days Overdue', '61-90 Days Overdue', '90+ Days Overdue'];
+  const map = new Map<string, { bucket: string; count: number; outstandingCr: number; msmeOutstandingCr: number }>();
+  for (const row of DATA.ageingCube) {
+    const [y, r, c, t, bucket, cnt, out, msOut] = row;
+    if (bucket === 'Settled' || !matchDim(y, r, c, t, filters)) continue;
+    const prev = map.get(bucket) || { bucket, count: 0, outstandingCr: 0, msmeOutstandingCr: 0 };
+    prev.count += cnt;
+    prev.outstandingCr += out;
+    prev.msmeOutstandingCr += msOut;
+    map.set(bucket, prev);
+  }
+  return Array.from(map.values())
+    .map((b) => ({ ...b, outstandingCr: r2(b.outstandingCr), msmeOutstandingCr: r2(b.msmeOutstandingCr) }))
+    .sort((a, b) => ORDER.indexOf(a.bucket) - ORDER.indexOf(b.bucket));
+}
+
+export function getFilteredDefectReasons(filters: GlobalFilters) {
+  if (!hasActiveFilters(filters)) return DATA.defectReasons;
+  const map = new Map<string, { reason: string; poCount: number; rejectedQty: number }>();
+  for (const row of DATA.defectCube) {
+    const [y, r, c, t, reason, cnt, qty] = row;
+    if (!matchDim(y, r, c, t, filters)) continue;
+    const prev = map.get(reason) || { reason, poCount: 0, rejectedQty: 0 };
+    prev.poCount += cnt;
+    prev.rejectedQty += qty;
+    map.set(reason, prev);
+  }
+  return Array.from(map.values()).sort((a, b) => b.rejectedQty - a.rejectedQty);
+}
+
+export function getFilteredDiscrepancyReasons(filters: GlobalFilters) {
+  if (!hasActiveFilters(filters)) return DATA.discrepancyReasons;
+  const map = new Map<string, { reason: string; count: number; outstandingCr: number }>();
+  for (const row of DATA.discCube) {
+    const [y, r, c, t, reason, cnt, out] = row;
+    if (!matchDim(y, r, c, t, filters)) continue;
+    const prev = map.get(reason) || { reason, count: 0, outstandingCr: 0 };
+    prev.count += cnt;
+    prev.outstandingCr += out;
+    map.set(reason, prev);
+  }
+  return Array.from(map.values())
+    .map((d) => ({ ...d, outstandingCr: r2(d.outstandingCr) }))
+    .sort((a, b) => b.count - a.count);
+}
+
+export function getFilteredAuditOutcomes(filters: GlobalFilters) {
+  if (!hasActiveFilters(filters)) return DATA.auditOutcomes;
+  const map = new Map<string, { outcome: string; count: number; incidents: number }>();
+  let total = 0;
+  for (const row of DATA.auditCube) {
+    const [y, r, c, t, outcome, cnt, inc] = row;
+    if (!matchDim(y, r, c, t, filters)) continue;
+    total += cnt;
+    const prev = map.get(outcome) || { outcome, count: 0, incidents: 0 };
+    prev.count += cnt;
+    prev.incidents += inc;
+    map.set(outcome, prev);
+  }
+  return Array.from(map.values()).map((a) => ({
+    ...a,
+    pct: total > 0 ? r1((a.count / total) * 100) : 0,
+  }));
+}
+
+export function getFilteredApprovalLevels(filters: GlobalFilters) {
+  if (!hasActiveFilters(filters)) return DATA.approvalLevels;
+  const map = new Map<string, { level: string; poCount: number; spendCr: number; ppvCr: number; em: number }>();
+  for (const row of DATA.approvalCube) {
+    const [y, r, c, t, level, cnt, sp, ppv, em] = row;
+    if (!matchDim(y, r, c, t, filters)) continue;
+    const prev = map.get(level) || { level, poCount: 0, spendCr: 0, ppvCr: 0, em: 0 };
+    prev.poCount += cnt;
+    prev.spendCr += sp;
+    prev.ppvCr += ppv;
+    prev.em += em;
+    map.set(level, prev);
+  }
+  return Array.from(map.values())
+    .map((a) => ({
+      level: a.level,
+      poCount: a.poCount,
+      spendCr: r2(a.spendCr),
+      ppvCr: r2(a.ppvCr),
+      emergPct: a.poCount > 0 ? r1((a.em / a.poCount) * 100) : 0,
+    }))
+    .sort((a, b) => b.spendCr - a.spendCr);
+}
+
 export interface FilteredSnapshot {
   poCount: number;
   invoiceCount: number;
@@ -76,20 +210,40 @@ export interface FilteredSnapshot {
   paidCr: number;
   outstandingCr: number;
   retentionCr: number;
+  tdsCr: number;
   ppvCr: number;
   otifPct: number;
   emergPct: number;
   avgDelayDays: number;
   rejRatePct: number;
   msmeOnTimePct: number;
+  msmeOverdueCount: number;
+  msmeOverdueCr: number;
+  avgDaysWithDiscrepancy: number;
+  avgDaysWithoutDiscrepancy: number;
+  monsoonDelayProbPct: number;
+  nonMonsoonDelayProbPct: number;
+  monsoonOtifPct: number;
+  totalIncidents: number;
+  avgAuditScore: number;
   kpis: KpiItem[];
-  categories: { category: string; spendCr: number; ppvCr: number; otifPct: number; poCount: number }[];
+  categories: {
+    category: string;
+    spendCr: number;
+    ppvCr: number;
+    otifPct: number;
+    poCount: number;
+    monsoonAvgDelay: number;
+    nonMonsoonAvgDelay: number;
+  }[];
   tiers: { tier: string; spendCr: number; ppvCr: number; otifPct: number; poCount: number }[];
 }
 
 export function computeFilteredSnapshot(filters: GlobalFilters): FilteredSnapshot {
   if (!hasActiveFilters(filters)) {
     const ct = DATA.controlTotals;
+    const di = DATA.discrepancyImpact;
+    const mc = DATA.monsoonComparison;
     return {
       poCount: ct.poCount,
       invoiceCount: ct.invoiceCount,
@@ -99,43 +253,59 @@ export function computeFilteredSnapshot(filters: GlobalFilters): FilteredSnapsho
       paidCr: ct.paidCr,
       outstandingCr: ct.outstandingCr,
       retentionCr: ct.retentionCr,
+      tdsCr: ct.tdsCr,
       ppvCr: DATA.kpis[0].value,
       otifPct: DATA.kpis[4].value,
       emergPct: DATA.kpis[2].value,
       avgDelayDays: DATA.kpis[5].value,
       rejRatePct: DATA.kpis[6].value,
       msmeOnTimePct: DATA.kpis[11].value,
+      msmeOverdueCount: di.msmeOverdueCount,
+      msmeOverdueCr: di.msmeOverdueCr,
+      avgDaysWithDiscrepancy: di.avgDaysWithDiscrepancy,
+      avgDaysWithoutDiscrepancy: di.avgDaysWithoutDiscrepancy,
+      monsoonDelayProbPct: mc.monsoon.delayProbPct,
+      nonMonsoonDelayProbPct: mc.nonMonsoon.delayProbPct,
+      monsoonOtifPct: mc.monsoon.otifPct,
+      totalIncidents: di.totalIncidents,
+      avgAuditScore: di.avgOverallAuditScore,
       kpis: DATA.kpis,
       categories: DATA.categories,
       tiers: DATA.tiers,
     };
   }
 
-  const cells = DATA.cube.filter((cell) => {
-    if (filters.year !== 'ALL' && cell.y !== filters.year) return false;
-    if (filters.region !== 'ALL' && cell.r !== filters.region) return false;
-    if (filters.category !== 'ALL' && cell.c !== filters.category) return false;
-    if (filters.tier !== 'ALL' && cell.t !== filters.tier) return false;
-    return true;
-  });
+  const cells = DATA.cube.filter((cell) => matchDim(cell.y, cell.r, cell.c, cell.t, filters));
 
   let po = 0, sp = 0, ppv = 0, comp = 0, em = 0, emSp = 0, tier12Sp = 0;
   let otY = 0, otD = 0, dlS = 0, dlC = 0, delQ = 0, rejQ = 0, qS = 0, qC = 0;
-  let inv = 0, invG = 0, invB = 0, paid = 0, out = 0, ovd = 0, ret = 0, disc = 0;
-  let dpoS = 0, dpoW = 0, msT = 0, msO = 0, aud = 0, audP = 0, inc = 0;
+  let mPo = 0, mDel = 0, mOtY = 0, mOtD = 0, nmPo = 0, nmDel = 0;
+  let inv = 0, invG = 0, invB = 0, paid = 0, out = 0, ovd = 0, ret = 0, tds = 0, disc = 0;
+  let dDayS = 0, dDayC = 0, cDayS = 0, cDayC = 0;
+  let dpoS = 0, dpoW = 0, msT = 0, msO = 0, msOvdCnt = 0, msOvdINR = 0;
+  let aud = 0, audP = 0, audS = 0, inc = 0;
 
-  const catMap = new Map<string, { category: string; sp: number; ppv: number; otY: number; otD: number; po: number }>();
+  const catMap = new Map<
+    string,
+    { category: string; sp: number; ppv: number; otY: number; otD: number; po: number; mDlS: number; mDlC: number; nmDlS: number; nmDlC: number }
+  >();
   const tierMap = new Map<string, { tier: string; sp: number; ppv: number; otY: number; otD: number; po: number }>();
 
   for (const c of cells) {
     po += c.po; sp += c.sp; ppv += c.ppv; comp += c.comp; em += c.em; emSp += c.emSp;
     if (c.t === 'Tier-1 Strategic' || c.t === 'Tier-2 Preferred') tier12Sp += c.sp;
     otY += c.otY; otD += c.otD; dlS += c.dlS; dlC += c.dlC; delQ += c.delQ; rejQ += c.rejQ; qS += c.qS; qC += c.qC;
-    inv += c.inv; invG += c.invG; invB += c.invB; paid += c.paid; out += c.out; ovd += c.ovd; ret += c.ret; disc += c.disc;
-    dpoS += c.dpoS; dpoW += c.dpoW; msT += c.msT; msO += c.msO; aud += c.aud; audP += c.audP; inc += c.inc;
+    mPo += c.mPo; mDel += c.mDel; mOtY += c.mOtY; mOtD += c.mOtD; nmPo += c.nmPo; nmDel += c.nmDel;
+    inv += c.inv; invG += c.invG; invB += c.invB; paid += c.paid; out += c.out; ovd += c.ovd; ret += c.ret; tds += c.tds; disc += c.disc;
+    dDayS += c.dDayS; dDayC += c.dDayC; cDayS += c.cDayS; cDayC += c.cDayC;
+    dpoS += c.dpoS; dpoW += c.dpoW; msT += c.msT; msO += c.msO; msOvdCnt += c.msOvdCnt; msOvdINR += c.msOvdINR;
+    aud += c.aud; audP += c.audP; audS += c.audS; inc += c.inc;
 
-    const ce = catMap.get(c.c) || { category: c.c, sp: 0, ppv: 0, otY: 0, otD: 0, po: 0 };
+    const ce = catMap.get(c.c) || {
+      category: c.c, sp: 0, ppv: 0, otY: 0, otD: 0, po: 0, mDlS: 0, mDlC: 0, nmDlS: 0, nmDlC: 0,
+    };
     ce.sp += c.sp; ce.ppv += c.ppv; ce.otY += c.otY; ce.otD += c.otD; ce.po += c.po;
+    ce.mDlS += c.mDlS; ce.mDlC += c.mDlC; ce.nmDlS += c.nmDlS; ce.nmDlC += c.nmDlC;
     catMap.set(c.c, ce);
 
     const te = tierMap.get(c.t) || { tier: c.t, sp: 0, ppv: 0, otY: 0, otD: 0, po: 0 };
@@ -198,12 +368,22 @@ export function computeFilteredSnapshot(filters: GlobalFilters): FilteredSnapsho
     paidCr: toCr(paid),
     outstandingCr: toCr(out),
     retentionCr: toCr(ret),
+    tdsCr: toCr(tds),
     ppvCr,
     otifPct,
     emergPct,
     avgDelayDays: avgDelay,
     rejRatePct: rejPct,
     msmeOnTimePct: msmePct,
+    msmeOverdueCount: msOvdCnt,
+    msmeOverdueCr: toCr(msOvdINR),
+    avgDaysWithDiscrepancy: dDayC > 0 ? r1(dDayS / dDayC) : 0,
+    avgDaysWithoutDiscrepancy: cDayC > 0 ? r1(cDayS / cDayC) : 0,
+    monsoonDelayProbPct: mPo > 0 ? r1((mDel / mPo) * 100) : 0,
+    nonMonsoonDelayProbPct: nmPo > 0 ? r1((nmDel / nmPo) * 100) : 0,
+    monsoonOtifPct: mOtD > 0 ? r1((mOtY / mOtD) * 100) : 0,
+    totalIncidents: inc,
+    avgAuditScore: aud > 0 ? r1(audS / aud) : 0,
     kpis,
     categories: Array.from(catMap.values())
       .map((c) => ({
@@ -212,6 +392,8 @@ export function computeFilteredSnapshot(filters: GlobalFilters): FilteredSnapsho
         ppvCr: toCr(c.ppv),
         otifPct: c.otD > 0 ? r1((c.otY / c.otD) * 100) : 0,
         poCount: c.po,
+        monsoonAvgDelay: c.mDlC > 0 ? r1(c.mDlS / c.mDlC) : 0,
+        nonMonsoonAvgDelay: c.nmDlC > 0 ? r1(c.nmDlS / c.nmDlC) : 0,
       }))
       .sort((a, b) => b.spendCr - a.spendCr),
     tiers: Array.from(tierMap.values())

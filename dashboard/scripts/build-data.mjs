@@ -188,6 +188,12 @@ const yearCatMap = new Map();
 const mlBucketMap = new Map();
 const cubeMap = new Map();
 const poCategoryMap = new Map();
+const monthlyCubeMap = new Map();
+const ageingCubeMap = new Map();
+const defectCubeMap = new Map();
+const discCubeMap = new Map();
+const auditCubeMap = new Map();
+const approvalCubeMap = new Map();
 
 function getCubeCell(year, region, category, tier) {
   const key = `${year}|${region}|${category}|${tier}`;
@@ -211,6 +217,18 @@ function getCubeCell(year, region, category, tier) {
       rejQ: 0,
       qS: 0,
       qC: 0,
+      mPo: 0,
+      mDel: 0,
+      mDlS: 0,
+      mDlC: 0,
+      mOtY: 0,
+      mOtD: 0,
+      nmPo: 0,
+      nmDel: 0,
+      nmDlS: 0,
+      nmDlC: 0,
+      nmOtY: 0,
+      nmOtD: 0,
       inv: 0,
       invG: 0,
       invB: 0,
@@ -218,13 +236,21 @@ function getCubeCell(year, region, category, tier) {
       out: 0,
       ovd: 0,
       ret: 0,
+      tds: 0,
       disc: 0,
+      dDayS: 0,
+      dDayC: 0,
+      cDayS: 0,
+      cDayC: 0,
       dpoS: 0,
       dpoW: 0,
       msT: 0,
       msO: 0,
+      msOvdCnt: 0,
+      msOvdINR: 0,
       aud: 0,
       audP: 0,
+      audS: 0,
       inc: 0,
     });
   }
@@ -604,12 +630,61 @@ for (const p of posRaw) {
     cell.qS += qs;
     cell.qC++;
   }
+  if (isMonsoon) {
+    cell.mPo++;
+    if (!isNaN(dd) && dd > 0) { cell.mDel++; cell.mDlS += dd; cell.mDlC++; }
+    if (p.OTIF_Flag === 'Yes' || p.OTIF_Flag === 'No') {
+      cell.mOtD++;
+      if (p.OTIF_Flag === 'Yes') cell.mOtY++;
+    }
+  } else {
+    cell.nmPo++;
+    if (!isNaN(dd) && dd > 0) { cell.nmDel++; cell.nmDlS += dd; cell.nmDlC++; }
+    if (p.OTIF_Flag === 'Yes' || p.OTIF_Flag === 'No') {
+      cell.nmOtD++;
+      if (p.OTIF_Flag === 'Yes') cell.nmOtY++;
+    }
+  }
+
+  // Monthly sub-cube (ym | region | category | tier)
+  const mcKey = `${ym}|${region}|${p.Category}|${tier}`;
+  const mcCell = getOrInit(monthlyCubeMap, mcKey, () => ({
+    ym, y: year, r: region, c: p.Category, t: tier, sp: 0, emSp: 0, otY: 0, otD: 0,
+  }));
+  mcCell.sp += tot;
+  if (isEmerg) mcCell.emSp += tot;
+  if (p.OTIF_Flag === 'Yes' || p.OTIF_Flag === 'No') {
+    mcCell.otD++;
+    if (p.OTIF_Flag === 'Yes') mcCell.otY++;
+  }
+
+  // Defect sub-cube
+  if (p.Defect_Reason && p.Defect_Reason !== 'None') {
+    const dfKey = `${year}|${region}|${p.Category}|${tier}|${p.Defect_Reason}`;
+    const dfCell = getOrInit(defectCubeMap, dfKey, () => ({
+      y: year, r: region, c: p.Category, t: tier, k: p.Defect_Reason, cnt: 0, qty: 0,
+    }));
+    dfCell.cnt++;
+    dfCell.qty += rq;
+  }
+
+  // Approval sub-cube
+  const apKey = `${year}|${region}|${p.Category}|${tier}|${aLvl}`;
+  const apC = getOrInit(approvalCubeMap, apKey, () => ({
+    y: year, r: region, c: p.Category, t: tier, k: aLvl, cnt: 0, sp: 0, ppv: 0, em: 0,
+  }));
+  apC.cnt++;
+  apC.sp += tot;
+  apC.ppv += pv;
+  if (isEmerg) apC.em++;
 
   // Top exceptions
-  if (pv > 250000) {
+  if (pv > 200000) {
     highPpvPOs.push({
       poId: p.PO_ID,
       date: p.PO_Date,
+      year,
+      region,
       vendorId: p.Vendor_ID,
       vendorName: v?.name || p.Vendor_ID,
       vendorTier: tier,
@@ -624,10 +699,13 @@ for (const p of posRaw) {
       delayDays: isNaN(dd) ? 0 : dd,
     });
   }
-  if (isEmerg && tot > 1500000) {
+  if (isEmerg && tot > 1000000) {
     emergencyPOs.push({
       poId: p.PO_ID,
       date: p.PO_Date,
+      year,
+      region,
+      vendorTier: tier,
       vendorId: p.Vendor_ID,
       vendorName: v?.name || p.Vendor_ID,
       projectId: p.Project_ID,
@@ -758,11 +836,17 @@ for (const inv of invoicesRaw) {
   invCell.out += out;
   if (overdueDays > 0) invCell.ovd += out;
   invCell.ret += ret;
+  invCell.tds += tds;
   if (isDisc) invCell.disc++;
+  if (!isNaN(dtp)) {
+    if (isDisc) { invCell.dDayS += dtp; invCell.dDayC++; }
+    else { invCell.cDayS += dtp; invCell.cDayC++; }
+  }
   if (paid > 0 && !isNaN(dtp)) { invCell.dpoS += paid * dtp; invCell.dpoW += paid; }
   if (isMsme) {
     invCell.msT++;
     if (inv.Payment_Status === 'Paid' && !isNaN(dtp) && dtp <= 45) invCell.msO++;
+    if (out > 0 && overdueDays > 0) { invCell.msOvdCnt++; invCell.msOvdINR += out; }
   }
 
   const bucket = inv.Ageing_Bucket || 'Not Due';
@@ -772,17 +856,36 @@ for (const inv of invoicesRaw) {
   agObj.outstandingINR += out;
   if (isMsme) agObj.msmeOutstandingINR += out;
 
+  const agKey = `${invYear}|${region}|${invCat}|${invTier}|${bucket}`;
+  const agC = getOrInit(ageingCubeMap, agKey, () => ({
+    y: invYear, r: region, c: invCat, t: invTier, k: bucket, cnt: 0, out: 0, msOut: 0,
+  }));
+  agC.cnt++;
+  agC.out += out;
+  if (isMsme) agC.msOut += out;
+
   if (isDisc && inv.Discrepancy_Reason && inv.Discrepancy_Reason !== 'None') {
     const drObj = getOrInit(discReasonMap, inv.Discrepancy_Reason, () => ({ reason: inv.Discrepancy_Reason, count: 0, grossINR: 0, outstandingINR: 0 }));
     drObj.count++;
     drObj.grossINR += gross;
     drObj.outstandingINR += out;
+
+    const drKey = `${invYear}|${region}|${invCat}|${invTier}|${inv.Discrepancy_Reason}`;
+    const drC = getOrInit(discCubeMap, drKey, () => ({
+      y: invYear, r: region, c: invCat, t: invTier, k: inv.Discrepancy_Reason, cnt: 0, out: 0,
+    }));
+    drC.cnt++;
+    drC.out += out;
   }
 
   if ((isDisc || (isMsme && overdueDays > 15)) && out > 0) {
     invoiceExceptions.push({
       invoiceId: inv.Invoice_ID,
       poId: inv.PO_ID,
+      year: invYear,
+      region,
+      category: invCat,
+      vendorTier: invTier,
       vendorId: inv.Vendor_ID,
       vendorName: v?.name || inv.Vendor_ID,
       msme: isMsme,
@@ -851,10 +954,22 @@ for (const a of auditsRaw) {
     mObj.incidents += inc;
   }
 
-  const audCell = getCubeCell(a.Audit_Date.slice(0, 4), v?.region || 'West', v?.category || 'Civil & Earthwork Subcontractor', v?.tier || 'Tier-3 Standard');
+  const audYear = a.Audit_Date.slice(0, 4);
+  const audReg = v?.region || 'West';
+  const audCat = v?.category || 'Civil & Earthwork Subcontractor';
+  const audTier = v?.tier || 'Tier-3 Standard';
+  const audCell = getCubeCell(audYear, audReg, audCat, audTier);
   audCell.aud++;
   if (a.Audit_Outcome === 'Pass - Preferred') audCell.audP++;
+  audCell.audS += oScore;
   audCell.inc += inc;
+
+  const auKey = `${audYear}|${audReg}|${audCat}|${audTier}|${a.Audit_Outcome}`;
+  const auC = getOrInit(auditCubeMap, auKey, () => ({
+    y: audYear, r: audReg, c: audCat, t: audTier, k: a.Audit_Outcome, cnt: 0, inc: 0,
+  }));
+  auC.cnt++;
+  auC.inc += inc;
 
   if (oScore < 60 || inc >= 2) {
     highRiskAudits.push({
@@ -1235,14 +1350,34 @@ const summary = {
     out: r2(c.out),
     ovd: r2(c.ovd),
     ret: r2(c.ret),
+    tds: r2(c.tds),
+    msOvdINR: r2(c.msOvdINR),
     dpoS: Math.round(c.dpoS),
     dpoW: Math.round(c.dpoW),
   })),
+  monthlyCube: Array.from(monthlyCubeMap.values()).map((m) => [
+    m.ym, m.y, m.r, m.c, m.t, toCr(m.sp), toCr(m.emSp), m.otY, m.otD,
+  ]),
+  ageingCube: Array.from(ageingCubeMap.values()).map((a) => [
+    a.y, a.r, a.c, a.t, a.k, a.cnt, toCr(a.out), toCr(a.msOut),
+  ]),
+  defectCube: Array.from(defectCubeMap.values()).map((d) => [
+    d.y, d.r, d.c, d.t, d.k, d.cnt, Math.round(d.qty),
+  ]),
+  discCube: Array.from(discCubeMap.values()).map((d) => [
+    d.y, d.r, d.c, d.t, d.k, d.cnt, toCr(d.out),
+  ]),
+  auditCube: Array.from(auditCubeMap.values()).map((a) => [
+    a.y, a.r, a.c, a.t, a.k, a.cnt, a.inc,
+  ]),
+  approvalCube: Array.from(approvalCubeMap.values()).map((a) => [
+    a.y, a.r, a.c, a.t, a.k, a.cnt, toCr(a.sp), toCr(a.ppv), a.em,
+  ]),
   exceptions: {
-    highPpvPOs: highPpvPOs.sort((a, b) => b.ppvINR - a.ppvINR).slice(0, 60),
-    emergencyPOs: emergencyPOs.sort((a, b) => b.spendINR - a.spendINR).slice(0, 50),
-    invoiceExceptions: invoiceExceptions.sort((a, b) => b.overdueDays - a.overdueDays || b.outstandingINR - a.outstandingINR).slice(0, 60),
-    highRiskAudits: highRiskAudits.sort((a, b) => a.overallScore - b.overallScore).slice(0, 50),
+    highPpvPOs: highPpvPOs.sort((a, b) => b.ppvINR - a.ppvINR).slice(0, 200),
+    emergencyPOs: emergencyPOs.sort((a, b) => b.spendINR - a.spendINR).slice(0, 200),
+    invoiceExceptions: invoiceExceptions.sort((a, b) => b.overdueDays - a.overdueDays || b.outstandingINR - a.outstandingINR).slice(0, 200),
+    highRiskAudits: highRiskAudits.sort((a, b) => a.overallScore - b.overallScore).slice(0, 100),
   },
   vendors: vendorsList,
   projects: projectsList,

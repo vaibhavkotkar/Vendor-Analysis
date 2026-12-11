@@ -1,0 +1,10 @@
+# Dependencies & caches
+node_modules/
+dashboard/node_modules/
+dashboard/.whisper-cache/
+dashboard/dist/
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
