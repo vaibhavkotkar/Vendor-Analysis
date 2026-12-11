@@ -1,0 +1,271 @@
+import React, { useState } from 'react';
+import {
+  ResponsiveContainer,
+  ComposedChart,
+  BarChart,
+  Bar,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Cell,
+} from 'recharts';
+import { AlertOctagon, Download, Flame, Layers } from 'lucide-react';
+import { DATA, formatCr, formatLakhsOrCr, computeFilteredSnapshot } from '../data/dataService';
+import type { GlobalFilters } from '../types/analytics';
+
+interface SpendPageProps {
+  filters: GlobalFilters;
+}
+
+export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
+  const [exceptionTab, setExceptionTab] = useState<'ppv' | 'emergency'>('ppv');
+  const snap = computeFilteredSnapshot(filters);
+  const categories = snap.categories;
+  const paretoData = DATA.vendors.slice(0, 40).map((v) => ({
+    rank: `#${v.rank}`,
+    name: v.name.split(' ')[0],
+    fullName: v.name,
+    spendCr: v.spendCr,
+    cumSpendPct: v.cumSpendPct,
+  }));
+
+  const exportCsv = () => {
+    const rows =
+      exceptionTab === 'ppv'
+        ? DATA.exceptions.highPpvPOs.map((p) => `${p.poId},${p.date},"${p.vendorName}",${p.projectId},"${p.category}",${p.spendINR},${p.ppvINR},${p.isEmergency},${p.approvalLevel}`)
+        : DATA.exceptions.emergencyPOs.map((p) => `${p.poId},${p.date},"${p.vendorName}",${p.projectId},"${p.category}",${p.spendINR},${p.ppvINR},${p.approvalLevel},${p.buyer}`);
+    const header =
+      exceptionTab === 'ppv'
+        ? 'PO_ID,Date,Vendor,Project,Category,Spend_INR,PPV_INR,Emergency,Approval\n'
+        : 'PO_ID,Date,Vendor,Project,Category,Spend_INR,PPV_INR,Approval,Buyer\n';
+    const blob = new Blob([header + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = exceptionTab === 'ppv' ? 'high_ppv_exceptions.csv' : 'high_value_emergency_pos.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-display text-2xl font-extrabold tracking-tight">Spend & Purchase Price Variance (PPV) Intelligence</h1>
+          <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
+            Category rate-card leakage, 80/20 vendor Pareto concentration, and FR-01 / FR-02 maverick emergency controls
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-500 border border-rose-500/30">
+            Slice PPV Leakage: {formatCr(snap.ppvCr, true)}
+          </span>
+          <span className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-amber-500/15 text-amber-500 border border-amber-500/30">
+            Top 20% Vendors = {DATA.controlTotals.top20SpendSharePct}% Spend
+          </span>
+        </div>
+      </div>
+
+      {/* Category Spend & PPV Charts */}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+        <div className="surface-card rounded-2xl p-5">
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <h2 className="font-display text-base font-bold">Spend (₹ Cr) by BOQ Category</h2>
+              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>12 construction material & service categories</p>
+            </div>
+            <Layers className="h-4 w-4 text-sky-500" />
+          </div>
+          <div className="h-80">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={categories} layout="vertical" margin={{ left: 10, right: 20 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                <XAxis type="number" tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} unit=" Cr" />
+                <YAxis
+                  type="category"
+                  dataKey="category"
+                  width={150}
+                  tick={{ fontSize: 11, fill: 'var(--chart-tick)' }}
+                  tickFormatter={(v: string) => (v.length > 22 ? v.slice(0, 20) + '…' : v)}
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: 'var(--bg-card)',
+                    borderColor: 'var(--border-strong)',
+                    borderRadius: 12,
+                    color: 'var(--text-primary)',
+                    fontSize: 12,
+                  }}
+                />
+                <Bar dataKey="spendCr" name="PO Spend (₹ Cr)" fill="#38bdf8" radius={[0, 6, 6, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="surface-card rounded-2xl p-5">
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <h2 className="font-display text-base font-bold">Price Variance Leakage (PPV ₹ Cr) by Category</h2>
+              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Positive PPV = Overpaid above Contract Rate Card (FR-01)</p>
+            </div>
+            <Flame className="h-4 w-4 text-rose-500" />
+          </div>
+          <div className="h-80">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={[...categories].sort((a, b) => b.ppvCr - a.ppvCr)} layout="vertical" margin={{ left: 10, right: 20 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                <XAxis type="number" tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} unit=" Cr" />
+                <YAxis
+                  type="category"
+                  dataKey="category"
+                  width={150}
+                  tick={{ fontSize: 11, fill: 'var(--chart-tick)' }}
+                  tickFormatter={(v: string) => (v.length > 22 ? v.slice(0, 20) + '…' : v)}
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: 'var(--bg-card)',
+                    borderColor: 'var(--border-strong)',
+                    borderRadius: 12,
+                    color: 'var(--text-primary)',
+                    fontSize: 12,
+                  }}
+                />
+                <Bar dataKey="ppvCr" name="PPV Leakage (₹ Cr)" radius={[0, 6, 6, 0]}>
+                  {[...categories]
+                    .sort((a, b) => b.ppvCr - a.ppvCr)
+                    .map((entry, idx) => (
+                      <Cell key={idx} fill={entry.ppvCr > 1.5 ? '#f43f5e' : entry.ppvCr > 0 ? '#f59e0b' : '#10b981'} />
+                    ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+
+      {/* Pareto 80/20 Curve + Approval Levels */}
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        <div className="surface-card rounded-2xl p-5 xl:col-span-2">
+          <h2 className="font-display text-base font-bold">Pareto 80/20 Vendor Spend Concentration (Top 40 Suppliers)</h2>
+          <p className="text-xs mb-4" style={{ color: 'var(--text-muted)' }}>
+            Top {DATA.controlTotals.top20VendorCount} vendors (20%) account for {DATA.controlTotals.top20SpendSharePct}% of total procurement spend
+          </p>
+          <div className="h-72">
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={paretoData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                <XAxis dataKey="rank" tick={{ fontSize: 10, fill: 'var(--chart-tick)' }} interval={3} />
+                <YAxis yAxisId="left" tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} unit=" Cr" />
+                <YAxis yAxisId="right" orientation="right" domain={[0, 100]} tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} unit="%" />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: 'var(--bg-card)',
+                    borderColor: 'var(--border-strong)',
+                    borderRadius: 12,
+                    color: 'var(--text-primary)',
+                    fontSize: 12,
+                  }}
+                />
+                <Bar yAxisId="left" dataKey="spendCr" name="Vendor Spend (₹ Cr)" fill="#0284c7" radius={[4, 4, 0, 0]} />
+                <Line yAxisId="right" type="monotone" dataKey="cumSpendPct" name="Cumulative Spend %" stroke="#f59e0b" strokeWidth={2.5} dot={false} />
+              </ComposedChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="surface-card rounded-2xl p-5 space-y-4">
+          <div>
+            <h2 className="font-display text-base font-bold">Approval Level Governance</h2>
+            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>PO Spend & Emergency rate by sign-off authority</p>
+          </div>
+          <div className="space-y-3">
+            {DATA.approvalLevels.map((lvl) => (
+              <div key={lvl.level} className="surface-elevated rounded-xl p-3.5">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-sm font-bold">{lvl.level}</span>
+                  <span className="font-mono-num text-xs font-bold text-sky-500">{formatCr(lvl.spendCr)}</span>
+                </div>
+                <div className="flex items-center justify-between text-xs" style={{ color: 'var(--text-muted)' }}>
+                  <span>{lvl.poCount.toLocaleString('en-IN')} POs</span>
+                  <span>PPV: {formatCr(lvl.ppvCr, true)}</span>
+                  <span className={lvl.emergPct > 12 ? 'text-rose-500 font-semibold' : ''}>Emerg: {lvl.emergPct}%</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* High PPV & Emergency PO Exception Queue */}
+      <div className="surface-card rounded-2xl p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div className="flex items-center gap-2">
+            <AlertOctagon className="h-4 w-4 text-rose-500" />
+            <h2 className="font-display text-base font-bold">Rate-Card & Emergency Exception Queue (FR-01 / FR-02)</h2>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setExceptionTab('ppv')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                exceptionTab === 'ppv' ? 'bg-sky-500 text-white' : 'surface-elevated'
+              }`}
+            >
+              Top PPV Leakage POs ({DATA.exceptions.highPpvPOs.length})
+            </button>
+            <button
+              onClick={() => setExceptionTab('emergency')}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                exceptionTab === 'emergency' ? 'bg-amber-500 text-white' : 'surface-elevated'
+              }`}
+            >
+              High-Value Emergency POs ({DATA.exceptions.emergencyPOs.length})
+            </button>
+            <button
+              onClick={exportCsv}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold surface-elevated hover:opacity-80 cursor-pointer"
+            >
+              <Download className="h-3.5 w-3.5" /> CSV
+            </button>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="border-b text-left" style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}>
+                <th className="py-2.5 pr-3">PO ID</th>
+                <th className="py-2.5 pr-3">Date</th>
+                <th className="py-2.5 pr-3">Vendor</th>
+                <th className="py-2.5 pr-3">Project</th>
+                <th className="py-2.5 pr-3">Category</th>
+                <th className="py-2.5 pr-3 text-right">PO Spend</th>
+                <th className="py-2.5 pr-3 text-right">PPV Leakage</th>
+                <th className="py-2.5 pr-3">Approval</th>
+                <th className="py-2.5">Buyer</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(exceptionTab === 'ppv' ? DATA.exceptions.highPpvPOs.slice(0, 20) : DATA.exceptions.emergencyPOs.slice(0, 20)).map((row) => (
+                <tr key={row.poId} className="border-b hover:bg-sky-500/5" style={{ borderColor: 'var(--border-subtle)' }}>
+                  <td className="py-2.5 pr-3 font-mono-num font-semibold text-sky-500">{row.poId}</td>
+                  <td className="py-2.5 pr-3 font-mono-num">{row.date}</td>
+                  <td className="py-2.5 pr-3 font-medium">{row.vendorName}</td>
+                  <td className="py-2.5 pr-3 font-mono-num">{row.projectId}</td>
+                  <td className="py-2.5 pr-3">{row.category}</td>
+                  <td className="py-2.5 pr-3 text-right font-mono-num">{formatLakhsOrCr(row.spendINR)}</td>
+                  <td className="py-2.5 pr-3 text-right font-mono-num font-bold text-rose-500">+{formatLakhsOrCr(row.ppvINR)}</td>
+                  <td className="py-2.5 pr-3">{row.approvalLevel}</td>
+                  <td className="py-2.5">{row.buyer}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+};

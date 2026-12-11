@@ -1,0 +1,302 @@
+import React from 'react';
+import {
+  LayoutDashboard,
+  TrendingUp,
+  Award,
+  Wallet,
+  ShieldAlert,
+  Sparkles,
+  FileCheck2,
+  Moon,
+  Sun,
+  Contrast,
+  Filter,
+  RotateCcw,
+  Building2,
+  Database,
+  Film,
+} from 'lucide-react';
+import type { GlobalFilters, NavTab, ThemeMode } from '../types/analytics';
+import { DATA, formatCr, hasActiveFilters } from '../data/dataService';
+
+interface ShellLayoutProps {
+  theme: ThemeMode;
+  setTheme: (t: ThemeMode) => void;
+  activeTab: NavTab;
+  setActiveTab: (tab: NavTab) => void;
+  filters: GlobalFilters;
+  setFilters: React.Dispatch<React.SetStateAction<GlobalFilters>>;
+  onOpenVoice: () => void;
+  onStartVideoDemo: () => void;
+  children: React.ReactNode;
+}
+
+const NAV_ITEMS: { id: NavTab; label: string; sub: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: 'overview', label: 'Executive Command', sub: '16 BRD KPIs & Baseline', icon: LayoutDashboard },
+  { id: 'spend', label: 'Spend & PPV Leakage', sub: 'Pareto & Rate Cards', icon: TrendingUp },
+  { id: 'vendors', label: 'Vendor Scorecard', sub: '250 Suppliers & QA', icon: Award },
+  { id: 'finance', label: 'AP Cash Flow & MSME', sub: 'Ageing, Retention & 3-Way', icon: Wallet },
+  { id: 'risk', label: 'Projects, Monsoon & EHS', sub: '60 Sites & FR-08 Alerts', icon: ShieldAlert },
+  { id: 'analytics', label: 'Advanced AI Studio', sub: 'ML Delay, What-If & Prices', icon: Sparkles },
+  { id: 'brd', label: 'BRD & Roadmap', sub: 'FR-01–08 & 2027–29 Plan', icon: FileCheck2 },
+];
+
+export const ShellLayout: React.FC<ShellLayoutProps> = ({
+  theme,
+  setTheme,
+  activeTab,
+  setActiveTab,
+  filters,
+  setFilters,
+  onOpenVoice,
+  onStartVideoDemo,
+  children,
+}) => {
+  const themeClass = theme === 'dark' ? 'theme-dark' : theme === 'white' ? 'theme-white' : 'theme-mix';
+  const ct = DATA.controlTotals;
+
+  return (
+    <div className={`${themeClass} app-shell flex flex-col lg:flex-row transition-colors duration-200`}>
+      {/* Left Navigation Sidebar */}
+      <aside
+        className="w-full lg:w-72 shrink-0 flex flex-col border-b lg:border-b-0 lg:border-r"
+        style={{
+          backgroundColor: 'var(--bg-sidebar)',
+          borderColor: 'var(--border-subtle)',
+          color: 'var(--sidebar-text)',
+        }}
+      >
+        {/* Brand Header */}
+        <div className="px-5 py-5 border-b flex items-center justify-between" style={{ borderColor: 'var(--border-subtle)' }}>
+          <div className="flex items-center gap-3">
+            <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-sky-500 via-cyan-500 to-amber-500 flex items-center justify-center text-white shadow-lg shadow-sky-500/20">
+              <Building2 className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="font-display font-extrabold tracking-tight text-base leading-tight">
+                BuildIQ<span className="text-amber-400">.</span>Procure
+              </div>
+              <div className="text-[11px] font-medium" style={{ color: 'var(--sidebar-muted)' }}>
+                BRD-PROC-2026-01 • Enterprise
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Navigation Links */}
+        <nav className="p-3 flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-visible flex-1">
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setActiveTab(item.id)}
+                className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-all shrink-0 lg:shrink cursor-pointer"
+                style={{
+                  background: active ? 'var(--sidebar-active-bg)' : 'transparent',
+                  color: active ? 'var(--sidebar-active-text)' : 'var(--sidebar-text)',
+                  border: active ? '1px solid var(--border-strong)' : '1px solid transparent',
+                }}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <div className="min-w-0">
+                  <div className="text-sm font-semibold leading-tight truncate">{item.label}</div>
+                  <div className="text-[11px] truncate opacity-70">{item.sub}</div>
+                </div>
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Dataset Control Totals Footer */}
+        <div className="hidden lg:block p-4 m-3 rounded-xl border" style={{ borderColor: 'var(--border-subtle)', background: 'rgba(148,163,184,0.06)' }}>
+          <div className="flex items-center gap-2 text-xs font-semibold mb-2">
+            <Database className="h-3.5 w-3.5 text-sky-400" />
+            <span>Reconciled Star Schema</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 text-[11px]">
+            <div>
+              <div style={{ color: 'var(--sidebar-muted)' }}>Total Rows</div>
+              <div className="font-mono-num font-semibold">{ct.recordsTotal.toLocaleString('en-IN')}</div>
+            </div>
+            <div>
+              <div style={{ color: 'var(--sidebar-muted)' }}>PO Spend</div>
+              <div className="font-mono-num font-semibold">{formatCr(ct.poSpendCr)}</div>
+            </div>
+            <div>
+              <div style={{ color: 'var(--sidebar-muted)' }}>Projects / Vendors</div>
+              <div className="font-mono-num font-semibold">{ct.projectCount} / {ct.vendorCount}</div>
+            </div>
+            <div>
+              <div style={{ color: 'var(--sidebar-muted)' }}>Window</div>
+              <div className="font-mono-num font-semibold">2024–2026</div>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Top Command Header */}
+        <header
+          className="sticky top-0 z-30 backdrop-blur-md border-b px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3"
+          style={{
+            backgroundColor: 'var(--bg-topbar)',
+            borderColor: 'var(--border-subtle)',
+            color: 'var(--topbar-text)',
+          }}
+        >
+          {/* Global Filters */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 text-xs font-semibold mr-1" style={{ color: 'var(--topbar-muted)' }}>
+              <Filter className="h-3.5 w-3.5" /> Slice:
+            </span>
+
+            <select
+              aria-label="Filter by Year"
+              value={filters.year}
+              onChange={(e) => setFilters((f) => ({ ...f, year: e.target.value as GlobalFilters['year'] }))}
+              className="text-xs font-medium rounded-lg px-2.5 py-1.5 border outline-none cursor-pointer"
+              style={{
+                backgroundColor: theme === 'white' ? '#f8fafc' : '#131d31',
+                color: 'var(--topbar-text)',
+                borderColor: 'var(--border-strong)',
+              }}
+            >
+              <option value="ALL">All Years (2024–2026)</option>
+              <option value="2024">2024</option>
+              <option value="2025">2025</option>
+              <option value="2026">2026</option>
+            </select>
+
+            <select
+              aria-label="Filter by Region"
+              value={filters.region}
+              onChange={(e) => setFilters((f) => ({ ...f, region: e.target.value }))}
+              className="text-xs font-medium rounded-lg px-2.5 py-1.5 border outline-none cursor-pointer"
+              style={{
+                backgroundColor: theme === 'white' ? '#f8fafc' : '#131d31',
+                color: 'var(--topbar-text)',
+                borderColor: 'var(--border-strong)',
+              }}
+            >
+              <option value="ALL">All Regions</option>
+              {DATA.regions.map((r) => (
+                <option key={r.region} value={r.region}>
+                  {r.region} Region
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filter by Category"
+              value={filters.category}
+              onChange={(e) => setFilters((f) => ({ ...f, category: e.target.value }))}
+              className="text-xs font-medium rounded-lg px-2.5 py-1.5 border outline-none cursor-pointer max-w-[190px]"
+              style={{
+                backgroundColor: theme === 'white' ? '#f8fafc' : '#131d31',
+                color: 'var(--topbar-text)',
+                borderColor: 'var(--border-strong)',
+              }}
+            >
+              <option value="ALL">All 12 BOQ Categories</option>
+              {DATA.categories.map((c) => (
+                <option key={c.category} value={c.category}>
+                  {c.category}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filter by Vendor Tier"
+              value={filters.tier}
+              onChange={(e) => setFilters((f) => ({ ...f, tier: e.target.value }))}
+              className="text-xs font-medium rounded-lg px-2.5 py-1.5 border outline-none cursor-pointer"
+              style={{
+                backgroundColor: theme === 'white' ? '#f8fafc' : '#131d31',
+                color: 'var(--topbar-text)',
+                borderColor: 'var(--border-strong)',
+              }}
+            >
+              <option value="ALL">All Vendor Tiers</option>
+              {DATA.tiers.map((t) => (
+                <option key={t.tier} value={t.tier}>
+                  {t.tier}
+                </option>
+              ))}
+            </select>
+
+            {hasActiveFilters(filters) && (
+              <button
+                onClick={() => setFilters({ year: 'ALL', region: 'ALL', category: 'ALL', tier: 'ALL' })}
+                className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-amber-500/15 text-amber-400 hover:bg-amber-500/25 font-medium cursor-pointer"
+              >
+                <RotateCcw className="h-3 w-3" /> Reset
+              </button>
+            )}
+          </div>
+
+          {/* Theme Switcher (Dark / White / Mix) + Quick Voice & Video Trigger */}
+          <div className="flex items-center gap-2">
+            <button
+              onClick={onStartVideoDemo}
+              className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-gradient-to-r from-amber-500 to-rose-500 text-white shadow hover:opacity-95 transition cursor-pointer"
+              title="Play AI Video Presentation with Automated Filter Walkthrough"
+            >
+              <Film className="h-3.5 w-3.5" />
+              Video Brief
+            </button>
+            <button
+              onClick={onOpenVoice}
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-gradient-to-r from-sky-500 to-indigo-500 text-white shadow hover:opacity-95 transition cursor-pointer"
+            >
+              <span className="h-2 w-2 rounded-full bg-emerald-300 animate-pulse" />
+              Speak with AI
+            </button>
+
+            <div
+              className="inline-flex items-center p-1 rounded-xl border"
+              style={{
+                backgroundColor: theme === 'white' ? '#f1f5f9' : 'rgba(15,23,42,0.7)',
+                borderColor: 'var(--border-strong)',
+              }}
+              role="group"
+              aria-label="Theme Switcher"
+            >
+              {(
+                [
+                  { id: 'dark', label: 'Dark', icon: Moon },
+                  { id: 'white', label: 'White', icon: Sun },
+                  { id: 'mix', label: 'Mix', icon: Contrast },
+                ] as const
+              ).map((t) => {
+                const Icon = t.icon;
+                const active = theme === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    onClick={() => setTheme(t.id)}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                      active
+                        ? 'bg-sky-500 text-white shadow-sm'
+                        : 'opacity-75 hover:opacity-100'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    <span>{t.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </header>
+
+        {/* Page Body */}
+        <main className="flex-1 p-4 sm:p-6 pb-24 max-w-[1600px] w-full mx-auto">
+          {children}
+        </main>
+      </div>
+    </div>
+  );
+};
