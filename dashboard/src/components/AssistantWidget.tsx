@@ -21,6 +21,7 @@ import {
 import { answerDataQuestion, type AssistantAnswer } from '../utils/aiQueryEngine';
 import { buildVideoPresentation, type VideoPresentation } from '../utils/presentationEngine';
 import {
+  HAS_LOCAL_SPEECH_BACKEND,
   INDIAN_NEURAL_VOICES,
   getBestLocalVoices,
   isIndianVoice,
@@ -340,6 +341,55 @@ export const AssistantWidget: React.FC<AssistantWidgetProps> = ({
     stopSpeaking();
     playTone('start');
 
+    // On static GitHub Pages (no local Node /api/stt server), use browser SpeechRecognition over HTTPS
+    if (!HAS_LOCAL_SPEECH_BACKEND) {
+      const SpeechRecCtor = (
+        (window as unknown as Record<string, unknown>).SpeechRecognition ||
+        (window as unknown as Record<string, unknown>).webkitSpeechRecognition
+      ) as (new () => {
+        continuous: boolean;
+        interimResults: boolean;
+        lang: string;
+        onresult: ((ev: { results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
+        onerror: ((ev: { error: string }) => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+      }) | undefined;
+
+      if (!SpeechRecCtor) {
+        setVoiceError('Browser microphone recognition is unavailable here. Type your question or tap any preset below.');
+        return;
+      }
+
+      const rec = new SpeechRecCtor();
+      rec.continuous = false;
+      rec.interimResults = false;
+      rec.lang = 'en-IN';
+      let heard = '';
+      rec.onresult = (ev) => {
+        for (let i = 0; i < ev.results.length; i++) {
+          if (ev.results[i].isFinal) heard += ev.results[i][0].transcript + ' ';
+        }
+      };
+      rec.onerror = (ev) => {
+        setIsListening(false);
+        setVoiceError(`Mic unavailable (${ev.error}). Use the text box or spoken presets below.`);
+      };
+      rec.onend = () => {
+        setIsListening(false);
+        const clean = heard.trim();
+        if (clean) handleQuery(clean, modeRef.current === 'voice');
+      };
+      try {
+        rec.start();
+        setIsListening(true);
+      } catch {
+        setIsListening(false);
+        setVoiceError('Could not start browser microphone.');
+      }
+      return;
+    }
+
     try {
       const session = await startLocalMicRecording({
         onLevel: (lvl) => setMicLevel(lvl),
@@ -383,7 +433,9 @@ export const AssistantWidget: React.FC<AssistantWidgetProps> = ({
               </div>
               <div>
                 <div className="font-display font-bold text-sm leading-tight">BuildIQ AI • Voice, Chat & Video</div>
-                <div className="text-[10px] text-sky-300">77,102 rows • Offline Whisper Mic Ready</div>
+                <div className="text-[10px] text-sky-300">
+                  77,102 rows • {HAS_LOCAL_SPEECH_BACKEND ? 'Local Whisper Mic Ready' : 'GitHub Web App Mode'}
+                </div>
               </div>
             </div>
 

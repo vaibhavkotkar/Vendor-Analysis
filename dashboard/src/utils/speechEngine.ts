@@ -2,6 +2,14 @@
 // 1) Primary: Neural Indian English TTS via /api/tts (en-IN-NeerjaNeural / en-IN-PrabhatNeural)
 // 2) Fallback: Reliable chunked Browser Web Speech Synthesis (prioritizing en-IN voices)
 
+export const HAS_LOCAL_SPEECH_BACKEND =
+  typeof window !== 'undefined' &&
+  (window.location.hostname === 'localhost' ||
+    window.location.hostname === '127.0.0.1' ||
+    window.location.hostname.endsWith('.lhr.life') ||
+    window.location.hostname.startsWith('10.') ||
+    window.location.hostname.startsWith('192.168.'));
+
 export const INDIAN_NEURAL_VOICES = [
   { id: 'neural:en-IN-NeerjaNeural', label: '🇮🇳 Neerja — Indian English (Female Neural)', voiceName: 'en-IN-NeerjaNeural' },
   { id: 'neural:en-IN-PrabhatNeural', label: '🇮🇳 Prabhat — Indian English (Male Neural)', voiceName: 'en-IN-PrabhatNeural' },
@@ -253,8 +261,8 @@ export async function speakTextReliably(text: string, opts: SpeakOptions = {}) {
   const isExplicitBrowserVoice =
     opts.voiceURI && !opts.voiceURI.startsWith('neural:');
 
-  // Use Indian English Neural TTS (/api/tts) by default whenever neural voice is chosen or preferIndianAccent is true
-  if (!isExplicitBrowserVoice && opts.preferIndianAccent !== false) {
+  // Use Indian English Neural TTS (/api/tts) when local speech backend is available; otherwise instant browser fallback
+  if (HAS_LOCAL_SPEECH_BACKEND && !isExplicitBrowserVoice && opts.preferIndianAccent !== false) {
     const neuralVoice =
       opts.voiceURI === 'neural:en-IN-PrabhatNeural'
         ? 'en-IN-PrabhatNeural'
