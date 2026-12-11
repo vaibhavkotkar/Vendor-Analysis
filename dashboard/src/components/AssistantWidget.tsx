@@ -25,6 +25,7 @@ import {
   INDIAN_NEURAL_VOICES,
   getBestLocalVoices,
   isIndianVoice,
+  pickPreferredIndianVoice,
   playTone,
   speakTextReliably,
   stopAllSpeech,
@@ -121,7 +122,9 @@ export const AssistantWidget: React.FC<AssistantWidgetProps> = ({
   const [speechRate, setSpeechRate] = useState(1.05);
   const [voiceError, setVoiceError] = useState<string | null>(null);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
-  const [selectedVoiceURI, setSelectedVoiceURI] = useState<string>(INDIAN_NEURAL_VOICES[0].id);
+  const [selectedVoiceURI, setSelectedVoiceURI] = useState<string>(
+    HAS_LOCAL_SPEECH_BACKEND ? INDIAN_NEURAL_VOICES[0].id : '',
+  );
   const [showVoiceSettings, setShowVoiceSettings] = useState(false);
   const [micLevel, setMicLevel] = useState(0);
   const [lastVoiceExchange, setLastVoiceExchange] = useState<{ q: string; answer: AssistantAnswer } | null>(null);
@@ -142,7 +145,13 @@ export const AssistantWidget: React.FC<AssistantWidgetProps> = ({
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     const loadVoices = () => {
       const list = getBestLocalVoices();
-      if (list.length > 0) setVoices(list);
+      if (list.length > 0) {
+        setVoices(list);
+        if (!HAS_LOCAL_SPEECH_BACKEND && !selectedVoiceURI) {
+          const pref = pickPreferredIndianVoice(list);
+          if (pref) setSelectedVoiceURI(pref.voiceURI);
+        }
+      }
     };
     loadVoices();
     window.speechSynthesis.onvoiceschanged = loadVoices;
@@ -730,11 +739,12 @@ export const AssistantWidget: React.FC<AssistantWidgetProps> = ({
                       className="w-full rounded-lg px-2 py-1.5 border outline-none"
                       style={{ backgroundColor: 'var(--bg-card)', borderColor: 'var(--border-strong)', color: 'var(--text-primary)' }}
                     >
-                      {INDIAN_NEURAL_VOICES.map((nv) => (
-                        <option key={nv.id} value={nv.id}>
-                          {nv.label}
-                        </option>
-                      ))}
+                      {HAS_LOCAL_SPEECH_BACKEND &&
+                        INDIAN_NEURAL_VOICES.map((nv) => (
+                          <option key={nv.id} value={nv.id}>
+                            {nv.label}
+                          </option>
+                        ))}
                       {voices.map((v) => (
                         <option key={v.voiceURI} value={v.voiceURI}>
                           {isIndianVoice(v) ? '🇮🇳 ' : ''}{v.name} ({v.lang})

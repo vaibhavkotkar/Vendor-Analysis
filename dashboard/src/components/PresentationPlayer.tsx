@@ -16,9 +16,11 @@ import {
 import type { VideoPresentation } from '../utils/presentationEngine';
 import type { GlobalFilters, NavTab } from '../types/analytics';
 import {
+  HAS_LOCAL_SPEECH_BACKEND,
   INDIAN_NEURAL_VOICES,
   getBestLocalVoices,
   isIndianVoice,
+  pickPreferredIndianVoice,
   speakTextReliably,
   stopAllSpeech,
 } from '../utils/speechEngine';
@@ -43,7 +45,9 @@ export const PresentationPlayer: React.FC<PresentationPlayerProps> = ({
   const [expanded, setExpanded] = useState(false);
   const [sceneProgressPct, setSceneProgressPct] = useState(0);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
-  const [selectedVoiceURI, setSelectedVoiceURI] = useState<string>(voiceURI || INDIAN_NEURAL_VOICES[0].id);
+  const [selectedVoiceURI, setSelectedVoiceURI] = useState<string>(
+    voiceURI || (HAS_LOCAL_SPEECH_BACKEND ? INDIAN_NEURAL_VOICES[0].id : ''),
+  );
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const advanceRef = useRef<() => void>(() => {});
@@ -52,14 +56,20 @@ export const PresentationPlayer: React.FC<PresentationPlayerProps> = ({
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     const load = () => {
       const list = getBestLocalVoices();
-      if (list.length > 0) setVoices(list);
+      if (list.length > 0) {
+        setVoices(list);
+        if (!HAS_LOCAL_SPEECH_BACKEND && !voiceURI && !selectedVoiceURI) {
+          const indian = pickPreferredIndianVoice(list);
+          if (indian) setSelectedVoiceURI(indian.voiceURI);
+        }
+      }
     };
     load();
     window.speechSynthesis.onvoiceschanged = load;
     return () => {
       window.speechSynthesis.onvoiceschanged = null;
     };
-  }, []);
+  }, [voiceURI, selectedVoiceURI]);
 
   useEffect(() => {
     if (voiceURI) setSelectedVoiceURI(voiceURI);
@@ -360,11 +370,12 @@ export const PresentationPlayer: React.FC<PresentationPlayerProps> = ({
                 className="max-w-[210px] px-2 py-1 rounded-lg bg-white/10 text-slate-100 border border-white/15 text-[11px] outline-none cursor-pointer"
                 title="Select Indian English Neural or browser narrator voice"
               >
-                {INDIAN_NEURAL_VOICES.map((nv) => (
-                  <option key={nv.id} value={nv.id} className="bg-slate-900 text-white">
-                    {nv.label}
-                  </option>
-                ))}
+                {HAS_LOCAL_SPEECH_BACKEND &&
+                  INDIAN_NEURAL_VOICES.map((nv) => (
+                    <option key={nv.id} value={nv.id} className="bg-slate-900 text-white">
+                      {nv.label}
+                    </option>
+                  ))}
                 {voices.map((v) => (
                   <option key={v.voiceURI} value={v.voiceURI} className="bg-slate-900 text-white">
                     {isIndianVoice(v) ? '🇮🇳 ' : ''}{v.name} ({v.lang})
