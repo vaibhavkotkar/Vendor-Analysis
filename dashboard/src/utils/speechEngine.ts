@@ -1,6 +1,7 @@
 // Dual-engine Speech Synthesis:
-// 1) Primary: Neural Indian English TTS via /api/tts (en-IN-NeerjaNeural / en-IN-PrabhatNeural)
-// 2) Fallback: Reliable chunked Browser Web Speech Synthesis (prioritizing en-IN voices)
+// 1) Primary (when local server active): Neural Indian English TTS via /api/tts (en-IN-NeerjaNeural / en-IN-PrabhatNeural)
+// 2) Fallback / GitHub Web App: Reliable chunked Browser Web Speech Synthesis (en-IN English voices ONLY, never hi-IN)
+// + English number-to-words preprocessor so numbers are ALWAYS spoken in English.
 
 export const HAS_LOCAL_SPEECH_BACKEND =
   typeof window !== 'undefined' &&
@@ -21,6 +22,94 @@ let activeAudioUrl: string | null = null;
 let activeAbortCtrl: AbortController | null = null;
 let playbackCancelled = false;
 let safetyTimer: ReturnType<typeof setTimeout> | null = null;
+
+const ONES = [
+  'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine',
+  'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen',
+];
+const TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
+
+function intToEnglish(n: number): string {
+  if (!Number.isFinite(n)) return '';
+  if (n < 0) return `minus ${intToEnglish(Math.abs(n))}`;
+  const num = Math.floor(n);
+  if (num < 20) return ONES[num];
+  if (num < 100) {
+    const t = TENS[Math.floor(num / 10)];
+    const r = num % 10;
+    return r ? `${t} ${ONES[r]}` : t;
+  }
+  if (num < 1000) {
+    const h = ONES[Math.floor(num / 100)];
+    const r = num % 100;
+    return r ? `${h} hundred ${intToEnglish(r)}` : `${h} hundred`;
+  }
+  if (num < 1_000_000) {
+    const th = intToEnglish(Math.floor(num / 1000));
+    const r = num % 1000;
+    return r ? `${th} thousand ${intToEnglish(r)}` : `${th} thousand`;
+  }
+  const mil = intToEnglish(Math.floor(num / 1_000_000));
+  const r = num % 1_000_000;
+  return r ? `${mil} million ${intToEnglish(r)}` : `${mil} million`;
+}
+
+function numericStringToEnglish(raw: string): string {
+  const clean = raw.replace(/,/g, '');
+  if (!/^-?\d+(\.\d+)?$/.test(clean)) return raw;
+  const neg = clean.startsWith('-');
+  const unsigned = neg ? clean.slice(1) : clean;
+  const [intPart, decPart] = unsigned.split('.');
+  const intNum = Number(intPart);
+
+  // Read 4-digit years naturally in English (2024 -> "twenty twenty four")
+  let intWords: string;
+  if (!decPart && intPart.length === 4 && intNum >= 2020 && intNum <= 2035) {
+    intWords = `${intToEnglish(Number(intPart.slice(0, 2)))} ${intToEnglish(Number(intPart.slice(2)))}`;
+  } else {
+    intWords = intToEnglish(intNum);
+  }
+
+  let out = neg ? `minus ${intWords}` : intWords;
+  if (decPart !== undefined) {
+    const digits = decPart
+      .split('')
+      .map((d) => ONES[Number(d)] ?? d)
+      .join(' ');
+    out += ` point ${digits}`;
+  }
+  return out;
+}
+
+export function normalizeSpeechToEnglish(text: string): string {
+  let s = text;
+  // Clean symbols and abbreviations
+  s = s.replace(/₹\s*/g, '');
+  s = s.replace(/\bCr\b/gi, 'crore rupees');
+  s = s.replace(/(\d+(?:,\d+)*(?:\.\d+)?)\s*%/g, '$1 percent');
+  s = s.replace(/[–—]/g, ' to ');
+  s = s.replace(/\b(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)\b/g, '$1 to $2');
+  s = s.replace(/\bTier-([1-4])\b/gi, 'Tier $1');
+  s = s.replace(/\bFR-0?(\d+)\b/gi, 'F R $1');
+  s = s.replace(/\bPRJ-0*(\d+)\b/gi, 'Project $1');
+  s = s.replace(/\bVND-0*(\d+)\b/gi, 'Vendor $1');
+  s = s.replace(/\bITM-0*(\d+)\b/gi, 'Item $1');
+  s = s.replace(/(\d+)\s*\/\s*(\d+)/g, '$1 out of $2');
+  s = s.replace(/\b(\d+)d\b/gi, '$1 days');
+  s = s.replace(/\bOTIF\b/g, 'on-time in-full');
+  s = s.replace(/\bPPV\b/g, 'purchase price variance');
+  s = s.replace(/\bMSME\b/g, 'M S M E');
+  s = s.replace(/\bEHS\b/g, 'E H S');
+  s = s.replace(/\bDPO\b/g, 'days payable outstanding');
+  s = s.replace(/\bPOs\b/g, 'purchase orders');
+  s = s.replace(/\bPO\b/g, 'purchase order');
+
+  // Convert all numbers (with commas/decimals) into explicit English words
+  s = s.replace(/(?<![A-Za-z])-?\d[\d,]*(?:\.\d+)?(?![A-Za-z])/g, (match) =>
+    numericStringToEnglish(match),
+  );
+  return s.replace(/\s+/g, ' ').trim();
+}
 
 export function playTone(type: 'start' | 'done' | 'error') {
   try {
@@ -56,19 +145,21 @@ export function playTone(type: 'start' | 'done' | 'error') {
 
 export function isIndianVoice(v: SpeechSynthesisVoice): boolean {
   const lang = v.lang.toLowerCase().replace('_', '-');
-  if (lang.startsWith('en-in') || lang === 'hi-in') return true;
+  // Strictly English-India (en-IN); never select Hindi (hi-IN)
+  if (lang.startsWith('en-in')) return true;
+  if (!lang.startsWith('en')) return false;
   return /india|heera|ravi|neerja|prabhat|rishi|veena|aditi|kajal|ananya|kavya/i.test(v.name);
 }
 
 export function getBestLocalVoices(): SpeechSynthesisVoice[] {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return [];
-  const all = window.speechSynthesis.getVoices();
+  // Filter to English voices only so Hindi voices never hijack English narration
+  const all = window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith('en'));
 
   const scoreVoice = (v: SpeechSynthesisVoice): number => {
     const lang = v.lang.toLowerCase().replace('_', '-');
     let score = 0;
-    if (lang.startsWith('en-in') || (isIndianVoice(v) && lang.startsWith('en'))) score += 1000;
-    else if (isIndianVoice(v)) score += 600;
+    if (lang.startsWith('en-in') || isIndianVoice(v)) score += 1000;
     else if (lang.startsWith('en-gb')) score += 350;
     else if (lang.startsWith('en')) score += 250;
     if (/natural|neural|neerja|prabhat/i.test(v.name)) score += 80;
@@ -85,7 +176,7 @@ export function pickPreferredIndianVoice(voices?: SpeechSynthesisVoice[]): Speec
   return (
     list.find((v) => v.lang.toLowerCase().replace('_', '-').startsWith('en-in')) ||
     list.find((v) => isIndianVoice(v)) ||
-    list.find((v) => v.localService && v.lang.startsWith('en')) ||
+    list.find((v) => v.localService && v.lang.toLowerCase().startsWith('en')) ||
     list[0]
   );
 }
@@ -169,8 +260,8 @@ function speakViaBrowserFallback(text: string, opts: SpeakOptions) {
   const chosenVoice =
     availableVoices.find((v) => v.voiceURI === opts.voiceURI) ||
     (preferIndian ? pickPreferredIndianVoice(availableVoices) : null) ||
-    availableVoices.find((v) => v.localService && v.lang.startsWith('en')) ||
-    availableVoices.find((v) => v.lang.startsWith('en')) ||
+    availableVoices.find((v) => v.localService && v.lang.toLowerCase().startsWith('en')) ||
+    availableVoices[0] ||
     null;
 
   let index = 0;
@@ -190,7 +281,7 @@ function speakViaBrowserFallback(text: string, opts: SpeakOptions) {
     utter.rate = rate;
     utter.pitch = 1.0;
     utter.volume = 1.0;
-    utter.lang = !forceDefaultVoice && chosenVoice ? chosenVoice.lang : preferIndian ? 'en-IN' : 'en-US';
+    utter.lang = !forceDefaultVoice && chosenVoice ? chosenVoice.lang : 'en-IN';
     if (!forceDefaultVoice && chosenVoice) {
       utter.voice = chosenVoice;
     }
@@ -252,8 +343,9 @@ export async function speakTextReliably(text: string, opts: SpeakOptions = {}) {
   stopAllSpeech();
   playbackCancelled = false;
 
-  const cleaned = text.replace(/\s+/g, ' ').trim();
-  if (!cleaned) {
+  // Convert all numbers, percentages, currencies, and IDs into explicit English words
+  const englishSpokenText = normalizeSpeechToEnglish(text);
+  if (!englishSpokenText) {
     opts.onEnd?.();
     return;
   }
@@ -276,7 +368,7 @@ export async function speakTextReliably(text: string, opts: SpeakOptions = {}) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          text: cleaned,
+          text: englishSpokenText,
           voice: neuralVoice,
           rate: opts.rate ?? 1.0,
         }),
@@ -304,7 +396,7 @@ export async function speakTextReliably(text: string, opts: SpeakOptions = {}) {
         };
         audio.onerror = () => {
           if (!playbackCancelled) {
-            speakViaBrowserFallback(cleaned, opts);
+            speakViaBrowserFallback(englishSpokenText, opts);
           }
         };
 
@@ -313,9 +405,8 @@ export async function speakTextReliably(text: string, opts: SpeakOptions = {}) {
       }
     } catch {
       if (playbackCancelled) return;
-      // Fall back silently to browser SpeechSynthesis
     }
   }
 
-  speakViaBrowserFallback(cleaned, opts);
+  speakViaBrowserFallback(englishSpokenText, opts);
 }
