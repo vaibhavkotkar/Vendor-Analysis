@@ -151,7 +151,6 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          'react-vendor': ['react', 'react-dom'],
           'recharts-vendor': ['recharts'],
           'lucide-vendor': ['lucide-react'],
         },
