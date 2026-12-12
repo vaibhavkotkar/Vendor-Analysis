@@ -1384,9 +1384,82 @@ const summary = {
   materials: materialsList,
 };
 
-fs.writeFileSync(path.join(OUT_DIR, 'analyticsData.json'), JSON.stringify(summary));
-console.log('Generated src/data/analyticsData.json successfully!', {
-  sizeKB: Math.round(fs.statSync(path.join(OUT_DIR, 'analyticsData.json')).size / 1024),
+const coreData = {
+  controlTotals: summary.controlTotals,
+  kpis: summary.kpis,
+  monsoonComparison: summary.monsoonComparison,
+  discrepancyImpact: summary.discrepancyImpact,
+  monthlySeries: summary.monthlySeries,
+  categories: summary.categories,
+  regions: summary.regions,
+  tiers: summary.tiers,
+  ageingBuckets: summary.ageingBuckets,
+  defectReasons: summary.defectReasons,
+  discrepancyReasons: summary.discrepancyReasons,
+  approvalLevels: summary.approvalLevels,
+  auditOutcomes: summary.auditOutcomes,
+  yearCategory: summary.yearCategory,
+  mlMatrix: summary.mlMatrix,
+};
+
+// Dictionary-encode repeated strings across sub-cubes to cut payload by ~70%
+const uniq = (arr) => Array.from(new Set(arr));
+const dims = {
+  years: uniq(summary.cube.map((c) => c.y)).sort(),
+  regions: uniq(summary.cube.map((c) => c.r)).sort(),
+  categories: uniq(summary.cube.map((c) => c.c)).sort(),
+  tiers: uniq(summary.cube.map((c) => c.t)).sort(),
+  months: uniq(summary.monthlyCube.map((m) => m[0])).sort(),
+  ageing: uniq(summary.ageingCube.map((a) => a[4])),
+  defects: uniq(summary.defectCube.map((d) => d[4])),
+  disc: uniq(summary.discCube.map((d) => d[4])),
+  audits: uniq(summary.auditCube.map((a) => a[4])),
+  approvals: uniq(summary.approvalCube.map((a) => a[4])),
+};
+
+const idx = (arr, val) => arr.indexOf(val);
+
+const detailData = {
+  dims,
+  cube: summary.cube,
+  monthlyCube: summary.monthlyCube.map((m) => [
+    idx(dims.months, m[0]), idx(dims.years, m[1]), idx(dims.regions, m[2]), idx(dims.categories, m[3]), idx(dims.tiers, m[4]),
+    m[5], m[6], m[7], m[8],
+  ]),
+  ageingCube: summary.ageingCube.map((a) => [
+    idx(dims.years, a[0]), idx(dims.regions, a[1]), idx(dims.categories, a[2]), idx(dims.tiers, a[3]), idx(dims.ageing, a[4]),
+    a[5], a[6], a[7],
+  ]),
+  defectCube: summary.defectCube.map((d) => [
+    idx(dims.years, d[0]), idx(dims.regions, d[1]), idx(dims.categories, d[2]), idx(dims.tiers, d[3]), idx(dims.defects, d[4]),
+    d[5], d[6],
+  ]),
+  discCube: summary.discCube.map((d) => [
+    idx(dims.years, d[0]), idx(dims.regions, d[1]), idx(dims.categories, d[2]), idx(dims.tiers, d[3]), idx(dims.disc, d[4]),
+    d[5], d[6],
+  ]),
+  auditCube: summary.auditCube.map((a) => [
+    idx(dims.years, a[0]), idx(dims.regions, a[1]), idx(dims.categories, a[2]), idx(dims.tiers, a[3]), idx(dims.audits, a[4]),
+    a[5], a[6],
+  ]),
+  approvalCube: summary.approvalCube.map((a) => [
+    idx(dims.years, a[0]), idx(dims.regions, a[1]), idx(dims.categories, a[2]), idx(dims.tiers, a[3]), idx(dims.approvals, a[4]),
+    a[5], a[6], a[7], a[8],
+  ]),
+  exceptions: summary.exceptions,
+  vendors: vendorsList,
+  projects: projectsList,
+  materials: materialsList,
+};
+
+fs.writeFileSync(path.join(OUT_DIR, 'coreData.json'), JSON.stringify(coreData));
+fs.writeFileSync(path.join(OUT_DIR, 'detailData.json'), JSON.stringify(detailData));
+if (fs.existsSync(path.join(OUT_DIR, 'analyticsData.json'))) {
+  fs.unlinkSync(path.join(OUT_DIR, 'analyticsData.json'));
+}
+console.log('Generated split coreData.json + detailData.json successfully!', {
+  coreKB: Math.round(fs.statSync(path.join(OUT_DIR, 'coreData.json')).size / 1024),
+  detailKB: Math.round(fs.statSync(path.join(OUT_DIR, 'detailData.json')).size / 1024),
   vendors: vendorsList.length,
   projects: projectsList.length,
   materials: materialsList.length,
