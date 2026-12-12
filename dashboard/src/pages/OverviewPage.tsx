@@ -137,9 +137,10 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ filters, onNavigate 
                   fill="rgba(56, 189, 248, 0.2)"
                   stroke="#38bdf8"
                   strokeWidth={2}
+                  isAnimationActive={false}
                 />
-                <Bar yAxisId="left" dataKey="emergSpendCr" name="Emergency Spend (₹ Cr)" fill="#f59e0b" radius={[3, 3, 0, 0]} barSize={10} />
-                <Line yAxisId="right" type="monotone" dataKey="otifPct" name="OTIF %" stroke="#10b981" strokeWidth={2.5} dot={false} />
+                <Bar yAxisId="left" dataKey="emergSpendCr" name="Emergency Spend (₹ Cr)" fill="#f59e0b" radius={[3, 3, 0, 0]} barSize={10} isAnimationActive={false} />
+                <Line yAxisId="right" type="monotone" dataKey="otifPct" name="OTIF %" stroke="#10b981" strokeWidth={2.5} dot={false} isAnimationActive={false} />
               </ComposedChart>
             </ResponsiveContainer>
           </div>
@@ -173,7 +174,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ filters, onNavigate 
                       fontSize: 12,
                     }}
                   />
-                  <Bar dataKey="otifPct" name="OTIF %" radius={[0, 6, 6, 0]}>
+                  <Bar dataKey="otifPct" name="OTIF %" radius={[0, 6, 6, 0]} isAnimationActive={false}>
                     {snap.tiers.map((_, idx) => (
                       <Cell key={idx} fill={['#10b981', '#38bdf8', '#f59e0b', '#f43f5e'][idx % 4]} />
                     ))}

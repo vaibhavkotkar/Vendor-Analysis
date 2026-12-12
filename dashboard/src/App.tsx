@@ -1,16 +1,30 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { ShellLayout } from './components/ShellLayout';
 import { OverviewPage } from './pages/OverviewPage';
-import { SpendPage } from './pages/SpendPage';
-import { VendorsPage } from './pages/VendorsPage';
-import { FinancePage } from './pages/FinancePage';
-import { RiskPage } from './pages/RiskPage';
-import { AdvancedAnalyticsPage } from './pages/AdvancedAnalyticsPage';
-import { BrdPage } from './pages/BrdPage';
-import { AssistantWidget } from './components/AssistantWidget';
-import { PresentationPlayer } from './components/PresentationPlayer';
-import { buildVideoPresentation, type VideoPresentation } from './utils/presentationEngine';
+import { ensureDetailDataLoaded, subscribeDetailReady } from './data/dataService';
+import type { VideoPresentation } from './utils/presentationEngine';
 import type { GlobalFilters, NavTab, ThemeMode } from './types/analytics';
+
+const SpendPage = lazy(() => import('./pages/SpendPage').then((m) => ({ default: m.SpendPage })));
+const VendorsPage = lazy(() => import('./pages/VendorsPage').then((m) => ({ default: m.VendorsPage })));
+const FinancePage = lazy(() => import('./pages/FinancePage').then((m) => ({ default: m.FinancePage })));
+const RiskPage = lazy(() => import('./pages/RiskPage').then((m) => ({ default: m.RiskPage })));
+const AdvancedAnalyticsPage = lazy(() =>
+  import('./pages/AdvancedAnalyticsPage').then((m) => ({ default: m.AdvancedAnalyticsPage })),
+);
+const BrdPage = lazy(() => import('./pages/BrdPage').then((m) => ({ default: m.BrdPage })));
+const PresentationPlayer = lazy(() =>
+  import('./components/PresentationPlayer').then((m) => ({ default: m.PresentationPlayer })),
+);
+const AssistantWidget = lazy(() =>
+  import('./components/AssistantWidget').then((m) => ({ default: m.AssistantWidget })),
+);
+
+const PageLoader = () => (
+  <div className="surface-card rounded-2xl p-8 text-center text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
+    Loading analytical view...
+  </div>
+);
 
 export function App() {
   const [theme, setTheme] = useState<ThemeMode>('mix');
@@ -21,11 +35,18 @@ export function App() {
     category: 'ALL',
     tier: 'ALL',
   });
+  const [, setDataTick] = useState(0);
 
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantMode, setAssistantMode] = useState<'chat' | 'voice'>('chat');
   const [activePresentation, setActivePresentation] = useState<VideoPresentation | null>(null);
   const [presentationVoiceURI, setPresentationVoiceURI] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    const unsub = subscribeDetailReady(() => setDataTick((t) => t + 1));
+    ensureDetailDataLoaded();
+    return unsub;
+  }, []);
 
   const openVoiceAgent = () => {
     setAssistantMode('voice');
@@ -35,6 +56,12 @@ export function App() {
   const handleStartPresentation = (pres: VideoPresentation, voiceURI?: string) => {
     setPresentationVoiceURI(voiceURI);
     setActivePresentation(pres);
+  };
+
+  const handleStartVideoDemo = async () => {
+    await ensureDetailDataLoaded();
+    const { buildVideoPresentation } = await import('./utils/presentationEngine');
+    handleStartPresentation(buildVideoPresentation('Give me executive KPI summary'));
   };
 
   const handleApplyScene = (tab: NavTab, nextFilters: GlobalFilters) => {
@@ -51,33 +78,41 @@ export function App() {
       filters={filters}
       setFilters={setFilters}
       onOpenVoice={openVoiceAgent}
-      onStartVideoDemo={() => handleStartPresentation(buildVideoPresentation('Give me executive KPI summary'))}
+      onStartVideoDemo={handleStartVideoDemo}
     >
       {activeTab === 'overview' && <OverviewPage filters={filters} onNavigate={setActiveTab} />}
-      {activeTab === 'spend' && <SpendPage filters={filters} />}
-      {activeTab === 'vendors' && <VendorsPage filters={filters} />}
-      {activeTab === 'finance' && <FinancePage filters={filters} />}
-      {activeTab === 'risk' && <RiskPage filters={filters} />}
-      {activeTab === 'analytics' && <AdvancedAnalyticsPage filters={filters} />}
-      {activeTab === 'brd' && <BrdPage />}
+      <Suspense fallback={<PageLoader />}>
+        {activeTab === 'spend' && <SpendPage filters={filters} />}
+        {activeTab === 'vendors' && <VendorsPage filters={filters} />}
+        {activeTab === 'finance' && <FinancePage filters={filters} />}
+        {activeTab === 'risk' && <RiskPage filters={filters} />}
+        {activeTab === 'analytics' && <AdvancedAnalyticsPage filters={filters} />}
+        {activeTab === 'brd' && <BrdPage />}
+      </Suspense>
 
       {/* Interactive AI Video Presentation Player with Live Filter & Page Automation */}
-      <PresentationPlayer
-        presentation={activePresentation}
-        onClose={() => setActivePresentation(null)}
-        onApplyScene={handleApplyScene}
-        voiceURI={presentationVoiceURI}
-      />
+      {activePresentation && (
+        <Suspense fallback={null}>
+          <PresentationPlayer
+            presentation={activePresentation}
+            onClose={() => setActivePresentation(null)}
+            onApplyScene={handleApplyScene}
+            voiceURI={presentationVoiceURI}
+          />
+        </Suspense>
+      )}
 
       {/* Persistent Bottom-Right Chat & Voice Agent Popup on Every Page */}
-      <AssistantWidget
-        isOpen={assistantOpen}
-        setIsOpen={setAssistantOpen}
-        mode={assistantMode}
-        setMode={setAssistantMode}
-        onNavigate={(tab) => setActiveTab(tab)}
-        onStartPresentation={handleStartPresentation}
-      />
+      <Suspense fallback={null}>
+        <AssistantWidget
+          isOpen={assistantOpen}
+          setIsOpen={setAssistantOpen}
+          mode={assistantMode}
+          setMode={setAssistantMode}
+          onNavigate={(tab) => setActiveTab(tab)}
+          onStartPresentation={handleStartPresentation}
+        />
+      </Suspense>
     </ShellLayout>
   );
 }
