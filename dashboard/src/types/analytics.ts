@@ -246,13 +246,25 @@ export interface AnalyticsDataset {
   auditOutcomes: { outcome: string; count: number; pct: number; incidents: number; avgScore: number }[];
   yearCategory: { year: string; category: string; spendCr: number; ppvCr: number; poCount: number }[];
   mlMatrix: Record<string, { total: number; delayProbPct: number; avgDelayDays: number }>;
+  dims?: {
+    years: string[];
+    regions: string[];
+    categories: string[];
+    tiers: string[];
+    months: string[];
+    ageing: string[];
+    defects: string[];
+    disc: string[];
+    audits: string[];
+    approvals: string[];
+  };
   cube: CubeCell[];
-  monthlyCube: [string, string, string, string, string, number, number, number, number][];
-  ageingCube: [string, string, string, string, string, number, number, number][];
-  defectCube: [string, string, string, string, string, number, number][];
-  discCube: [string, string, string, string, string, number, number][];
-  auditCube: [string, string, string, string, string, number, number][];
-  approvalCube: [string, string, string, string, string, number, number, number, number][];
+  monthlyCube: [number, number, number, number, number, number, number, number, number][];
+  ageingCube: [number, number, number, number, number, number, number, number][];
+  defectCube: [number, number, number, number, number, number, number][];
+  discCube: [number, number, number, number, number, number, number][];
+  auditCube: [number, number, number, number, number, number, number][];
+  approvalCube: [number, number, number, number, number, number, number, number, number][];
   exceptions: {
     highPpvPOs: {
       poId: string; date: string; year: string; region: string; vendorId: string; vendorName: string; vendorTier: string;
