@@ -11,12 +11,12 @@ import {
   Minimize2,
   X,
   Film,
-  SlidersHorizontal,
   GripHorizontal,
   Hand,
   Sparkles,
   ChevronDown,
   ChevronUp,
+  Move,
 } from 'lucide-react';
 import type { VideoPresentation } from '../utils/presentationEngine';
 import type { GlobalFilters, NavTab } from '../types/analytics';
@@ -41,6 +41,8 @@ interface PresentationPlayerProps {
   voiceURI?: string;
 }
 
+type SnapCorner = 'br' | 'bl' | 'tr' | 'tl';
+
 export const PresentationPlayer: React.FC<PresentationPlayerProps> = ({
   presentation,
   onClose,
@@ -54,22 +56,24 @@ export const PresentationPlayer: React.FC<PresentationPlayerProps> = ({
   const [isMuted, setIsMuted] = useState(false);
   const [speed, setSpeed] = useState<1 | 1.25>(1);
   const [expanded, setExpanded] = useState(false);
+  const [snapCorner, setSnapCorner] = useState<SnapCorner>('br');
   const [sceneProgressPct, setSceneProgressPct] = useState(0);
   const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
   const [selectedVoiceURI, setSelectedVoiceURI] = useState<string>(
     voiceURI || (HAS_LOCAL_SPEECH_BACKEND ? INDIAN_NEURAL_VOICES[0].id : ''),
   );
 
-  // Movable / draggable coordinates (null = default docked position)
+  // Free drag coordinates (null = snapped to snapCorner)
   const [dragPos, setDragPos] = useState<{ x: number; y: number } | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
   const cardRef = useRef<HTMLDivElement>(null);
   const dragStateRef = useRef<{
-    dragging: boolean;
+    pointerId: number | null;
     startX: number;
     startY: number;
     origX: number;
     origY: number;
-  }>({ dragging: false, startX: 0, startY: 0, origX: 0, origY: 0 });
+  }>({ pointerId: null, startX: 0, startY: 0, origX: 0, origY: 0 });
 
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const advanceRef = useRef<() => void>(() => {});
@@ -97,7 +101,6 @@ export const PresentationPlayer: React.FC<PresentationPlayerProps> = ({
     if (voiceURI) setSelectedVoiceURI(voiceURI);
   }, [voiceURI]);
 
-  // Reset to scene 0 whenever a new presentation loads
   useEffect(() => {
     if (presentation) {
       setSceneIdx(0);
@@ -133,56 +136,54 @@ export const PresentationPlayer: React.FC<PresentationPlayerProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [presentation]);
 
-  // Global mouse/touch drag listeners
-  useEffect(() => {
-    const clampPos = (x: number, y: number) => {
-      const rect = cardRef.current?.getBoundingClientRect();
-      const w = rect?.width ?? 420;
-      const h = rect?.height ?? 180;
-      return {
-        x: Math.max(8, Math.min(window.innerWidth - Math.min(w, window.innerWidth - 16) - 8, x)),
-        y: Math.max(8, Math.min(window.innerHeight - Math.min(h, window.innerHeight - 16) - 8, y)),
-      };
+  const clampPos = (x: number, y: number) => {
+    const rect = cardRef.current?.getBoundingClientRect();
+    const w = rect?.width ?? 410;
+    const h = rect?.height ?? 220;
+    return {
+      x: Math.max(8, Math.min(window.innerWidth - Math.min(w, window.innerWidth - 16) - 8, x)),
+      y: Math.max(8, Math.min(window.innerHeight - Math.min(h, window.innerHeight - 16) - 8, y)),
     };
+  };
 
-    const onMove = (clientX: number, clientY: number) => {
-      if (!dragStateRef.current.dragging) return;
-      const dx = clientX - dragStateRef.current.startX;
-      const dy = clientY - dragStateRef.current.startY;
-      setDragPos(clampPos(dragStateRef.current.origX + dx, dragStateRef.current.origY + dy));
-    };
-
-    const handleMouseMove = (e: MouseEvent) => onMove(e.clientX, e.clientY);
-    const handleTouchMove = (e: TouchEvent) => {
-      if (e.touches[0]) onMove(e.touches[0].clientX, e.touches[0].clientY);
-    };
-    const stopDrag = () => {
-      dragStateRef.current.dragging = false;
-    };
-
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', stopDrag);
-    window.addEventListener('touchmove', handleTouchMove, { passive: true });
-    window.addEventListener('touchend', stopDrag);
-    return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', stopDrag);
-      window.removeEventListener('touchmove', handleTouchMove);
-      window.removeEventListener('touchend', stopDrag);
-    };
-  }, []);
-
-  const beginDrag = (clientX: number, clientY: number) => {
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (expanded) return;
+    if ((e.target as HTMLElement).closest('button, select, input, a')) return;
     const rect = cardRef.current?.getBoundingClientRect();
     if (!rect) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
     dragStateRef.current = {
-      dragging: true,
-      startX: clientX,
-      startY: clientY,
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
       origX: rect.left,
       origY: rect.top,
     };
+    setIsDragging(true);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (dragStateRef.current.pointerId !== e.pointerId) return;
+    const dx = e.clientX - dragStateRef.current.startX;
+    const dy = e.clientY - dragStateRef.current.startY;
+    setDragPos(clampPos(dragStateRef.current.origX + dx, dragStateRef.current.origY + dy));
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (dragStateRef.current.pointerId !== e.pointerId) return;
+    dragStateRef.current.pointerId = null;
+    setIsDragging(false);
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+  };
+
+  const snapToCorner = (corner: SnapCorner) => {
+    setExpanded(false);
+    setDragPos(null);
+    setSnapCorner(corner);
   };
 
   const currentScene = presentation?.scenes[sceneIdx];
@@ -199,7 +200,6 @@ export const PresentationPlayer: React.FC<PresentationPlayerProps> = ({
     }
   };
 
-  // Apply dashboard tab + filters and play narration + timer for each scene
   useEffect(() => {
     if (!presentation || !currentScene) return;
 
@@ -250,7 +250,7 @@ export const PresentationPlayer: React.FC<PresentationPlayerProps> = ({
           }
         },
         onError: () => {
-          // If audio fails, fall back cleanly to timed progression
+          // fallback cleanly
         },
       });
     }
@@ -264,182 +264,185 @@ export const PresentationPlayer: React.FC<PresentationPlayerProps> = ({
 
   const filterChips = [
     { k: 'Page', v: currentScene.tab.toUpperCase() },
-    { k: 'Year', v: currentScene.filters.year === 'ALL' ? 'All (24–26)' : currentScene.filters.year },
+    { k: 'Year', v: currentScene.filters.year === 'ALL' ? 'All' : currentScene.filters.year },
     ...(currentScene.filters.region !== 'ALL' ? [{ k: 'Region', v: currentScene.filters.region }] : []),
     ...(currentScene.filters.category !== 'ALL' ? [{ k: 'Category', v: currentScene.filters.category }] : []),
     ...(currentScene.filters.tier !== 'ALL' ? [{ k: 'Tier', v: currentScene.filters.tier }] : []),
   ];
 
-  const containerStyle: React.CSSProperties = expanded
-    ? {}
-    : dragPos
-      ? { left: `${dragPos.x}px`, top: `${dragPos.y}px`, width: compactBar ? 'min(92vw, 540px)' : 'min(92vw, 880px)' }
-      : {};
+  const cornerClass =
+    snapCorner === 'br'
+      ? 'bottom-20 right-5'
+      : snapCorner === 'bl'
+        ? 'bottom-5 left-5 lg:left-68'
+        : snapCorner === 'tr'
+          ? 'top-16 right-5'
+          : 'top-16 left-5 lg:left-68';
+
+  const cardWidthClass = expanded
+    ? 'w-full max-w-4xl max-h-full'
+    : compactBar
+      ? 'w-[calc(100vw-2rem)] sm:w-[370px]'
+      : 'w-[calc(100vw-2rem)] sm:w-[420px]';
 
   return (
     <div
       ref={cardRef}
-      style={containerStyle}
+      style={dragPos && !expanded ? { left: `${dragPos.x}px`, top: `${dragPos.y}px` } : undefined}
       className={`fixed z-40 ${
-        expanded
-          ? 'inset-4 sm:inset-8 flex items-center justify-center'
-          : dragPos
-            ? ''
-            : 'bottom-20 left-4 right-4 lg:left-68 lg:right-6'
+        expanded ? 'inset-4 sm:inset-8 flex items-center justify-center' : dragPos ? '' : cornerClass
       }`}
     >
       <div
-        className={`rounded-3xl border shadow-2xl backdrop-blur-xl overflow-hidden flex flex-col ${
-          expanded ? 'w-full max-w-4xl max-h-full' : dragPos ? 'w-full' : compactBar ? 'w-full max-w-xl mx-auto' : 'w-full max-w-5xl mx-auto'
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        className={`rounded-2xl border shadow-2xl backdrop-blur-xl overflow-hidden flex flex-col ${cardWidthClass} ${
+          expanded ? '' : isDragging ? 'cursor-grabbing ring-2 ring-sky-400/70' : 'cursor-grab'
         }`}
         style={{
-          backgroundColor: 'rgba(11, 18, 34, 0.95)',
-          borderColor: 'rgba(56, 189, 248, 0.5)',
+          backgroundColor: 'rgba(11, 18, 34, 0.94)',
+          borderColor: 'rgba(56, 189, 248, 0.45)',
           color: '#f8fafc',
+          touchAction: 'none',
         }}
       >
         {/* Draggable Top Presentation Bar */}
         <div
-          onMouseDown={(e) => {
-            if ((e.target as HTMLElement).closest('button, select')) return;
-            beginDrag(e.clientX, e.clientY);
-          }}
-          onTouchStart={(e) => {
-            if ((e.target as HTMLElement).closest('button, select')) return;
-            if (e.touches[0]) beginDrag(e.touches[0].clientX, e.touches[0].clientY);
-          }}
-          className={`px-4 py-2.5 bg-gradient-to-r from-sky-950 via-slate-900 to-indigo-950 border-b border-white/10 flex flex-wrap items-center justify-between gap-2 select-none ${
-            expanded ? '' : 'cursor-grab active:cursor-grabbing'
-          }`}
-          title={expanded ? undefined : 'Drag anywhere to move presentation bar'}
+          className="px-3.5 py-2.5 bg-gradient-to-r from-sky-950 via-slate-900 to-indigo-950 border-b border-white/10 flex items-center justify-between gap-2 select-none"
+          title={expanded ? undefined : 'Drag anywhere on this window to move it'}
         >
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
             {!expanded && (
-              <span className="p-1 rounded-lg bg-white/10 text-sky-300 shrink-0" title="Drag to move">
+              <span className="p-1 rounded-md bg-white/10 text-sky-300 shrink-0" title="Drag to move">
                 <GripHorizontal className="h-3.5 w-3.5" />
               </span>
             )}
-            <span className="h-7 w-7 rounded-xl bg-gradient-to-br from-rose-500 to-amber-500 flex items-center justify-center shrink-0">
-              <Film className="h-3.5 w-3.5 text-white" />
+            <span className="h-6 w-6 rounded-lg bg-gradient-to-br from-rose-500 to-amber-500 flex items-center justify-center shrink-0">
+              <Film className="h-3 w-3 text-white" />
             </span>
             <div className="min-w-0">
-              <div className="text-xs font-display font-bold truncate">{presentation.title}</div>
-              <div className="text-[11px] text-sky-300 truncate">
-                Slide {sceneIdx + 1}/{totalScenes}: {currentScene.subtitle}
+              <div className="text-[11px] font-display font-bold truncate flex items-center gap-1.5">
+                <span className="truncate">{presentation.title}</span>
+              </div>
+              <div className="text-[10px] text-sky-300 truncate">
+                Slide {sceneIdx + 1}/{totalScenes} • Drag anywhere <Move className="h-2.5 w-2.5 inline opacity-75" />
               </div>
             </div>
           </div>
 
-          {/* Active Automated Filter Chips */}
-          {!compactBar && (
-            <div className="hidden md:flex items-center gap-1.5 flex-wrap">
-              <SlidersHorizontal className="h-3 w-3 text-amber-400" />
-              {filterChips.map((fc) => (
-                <span
-                  key={fc.k}
-                  className="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/20 border border-sky-400/30 text-sky-200 font-medium"
-                >
-                  {fc.k}: <strong className="text-white">{fc.v}</strong>
-                </span>
-              ))}
-            </div>
-          )}
-
-          <div className="flex items-center gap-1">
-            {dragPos && !expanded && (
-              <button
-                onClick={() => setDragPos(null)}
-                title="Reset bar position"
-                className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[10px] font-semibold cursor-pointer"
-              >
-                Dock
-              </button>
+          {/* Corner Quick-Move Buttons + Collapse/Expand/Close */}
+          <div className="flex items-center gap-0.5 shrink-0">
+            {!expanded && (
+              <div className="hidden sm:flex items-center gap-0.5 mr-1 bg-white/5 rounded-lg p-0.5 border border-white/10" title="Quick move to corner">
+                {(
+                  [
+                    { id: 'tl', label: '↖' },
+                    { id: 'tr', label: '↗' },
+                    { id: 'bl', label: '↙' },
+                    { id: 'br', label: '↘' },
+                  ] as const
+                ).map((c) => (
+                  <button
+                    key={c.id}
+                    onClick={() => snapToCorner(c.id)}
+                    className={`px-1.5 py-0.5 rounded text-[10px] font-bold cursor-pointer ${
+                      !dragPos && snapCorner === c.id ? 'bg-sky-500 text-white' : 'text-slate-300 hover:bg-white/10'
+                    }`}
+                    title={`Move to ${c.id.toUpperCase()} corner`}
+                  >
+                    {c.label}
+                  </button>
+                ))}
+              </div>
             )}
+
             <button
               onClick={() => {
                 setExpanded(false);
                 setCompactBar(!compactBar);
               }}
-              title={compactBar ? 'Show Explanation & Metrics' : 'Minimize to Compact Presenter Bar'}
+              title={compactBar ? 'Show Slide Notes' : 'Minimize to Slim Bar'}
               className="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"
             >
-              {compactBar ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+              {compactBar ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
             </button>
             <button
               onClick={() => {
                 setCompactBar(false);
                 setExpanded(!expanded);
               }}
-              title={expanded ? 'Compact Video Dock' : 'Expand Theater View'}
+              title={expanded ? 'Compact Movable Card' : 'Expand Theater View'}
               className="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"
             >
-              {expanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+              {expanded ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
             </button>
             <button
               onClick={() => {
                 stopAllSpeech();
                 onClose();
               }}
-              title="Close Video Presentation"
+              title="Close Presentation"
               className="p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"
             >
-              <X className="h-4 w-4" />
+              <X className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
 
-        {/* Scene Stage: Spotlight Metrics + Teleprompter Captions (hidden when compactBar) */}
+        {/* Compact Scene Content (hidden in Slim Bar mode) */}
         {!compactBar && (
-          <div className={`px-5 py-3.5 space-y-3 ${expanded ? 'flex-1 overflow-y-auto py-6' : ''}`}>
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div className="flex-1 min-w-0">
-                <div className="text-xs font-bold uppercase tracking-wider text-amber-400 mb-1">
-                  {currentScene.title}
-                </div>
-                <p className={`${expanded ? 'text-base' : 'text-xs sm:text-sm'} leading-relaxed text-slate-100`}>
-                  {currentScene.narration}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2 shrink-0">
-                {currentScene.highlightMetrics.map((m) => (
-                  <div
-                    key={m.label}
-                    className="rounded-xl px-3 py-2 bg-white/5 border border-white/10 text-center min-w-[96px]"
+          <div className={`px-3.5 py-3 space-y-2.5 ${expanded ? 'flex-1 overflow-y-auto p-6' : ''}`}>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
+                {currentScene.title}
+              </span>
+              <div className="flex items-center gap-1 flex-wrap">
+                {filterChips.map((fc) => (
+                  <span
+                    key={fc.k}
+                    className="text-[9px] px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-400/30 text-sky-200 font-medium"
                   >
-                    <div className="text-[10px] text-slate-400 truncate">{m.label}</div>
-                    <div
-                      className={`font-mono-num font-extrabold text-xs sm:text-sm mt-0.5 ${
-                        m.tone === 'bad'
-                          ? 'text-rose-400'
-                          : m.tone === 'good'
-                            ? 'text-emerald-400'
-                            : m.tone === 'warn'
-                              ? 'text-amber-400'
-                              : 'text-sky-300'
-                      }`}
-                    >
-                      {m.value}
-                    </div>
-                  </div>
+                    {fc.k}: <strong className="text-white">{fc.v}</strong>
+                  </span>
                 ))}
               </div>
             </div>
 
-            <div className="flex md:hidden items-center gap-1.5 flex-wrap">
-              {filterChips.map((fc) => (
-                <span key={fc.k} className="text-[10px] px-2 py-0.5 rounded-full bg-sky-500/20 text-sky-200">
-                  {fc.k}: {fc.v}
-                </span>
+            <p className={`${expanded ? 'text-base' : 'text-xs'} leading-relaxed text-slate-100 max-h-24 overflow-y-auto select-text`}>
+              {currentScene.narration}
+            </p>
+
+            <div className="grid grid-cols-3 gap-1.5">
+              {currentScene.highlightMetrics.map((m) => (
+                <div
+                  key={m.label}
+                  className="rounded-lg px-2 py-1.5 bg-white/5 border border-white/10 text-center"
+                >
+                  <div className="text-[9px] text-slate-400 truncate">{m.label}</div>
+                  <div
+                    className={`font-mono-num font-extrabold text-xs mt-0.5 truncate ${
+                      m.tone === 'bad'
+                        ? 'text-rose-400'
+                        : m.tone === 'good'
+                          ? 'text-emerald-400'
+                          : m.tone === 'warn'
+                            ? 'text-amber-400'
+                            : 'text-sky-300'
+                    }`}
+                  >
+                    {m.value}
+                  </div>
+                </div>
               ))}
             </div>
           </div>
         )}
 
-        {/* Timeline & Presentation Controls */}
-        <div className="px-4 py-2.5 bg-slate-950/75 border-t border-white/10 space-y-2">
-          {/* Segmented Slide Timeline */}
-          <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${totalScenes}, minmax(0, 1fr))` }}>
+        {/* Timeline & Controls */}
+        <div className="px-3.5 py-2 bg-slate-950/80 border-t border-white/10 space-y-2">
+          <div className="grid gap-1" style={{ gridTemplateColumns: `repeat(${totalScenes}, minmax(0, 1fr))` }}>
             {presentation.scenes.map((s, idx) => {
               const fill = idx < sceneIdx ? 100 : idx === sceneIdx ? sceneProgressPct : 0;
               return (
@@ -462,9 +465,8 @@ export const PresentationPlayer: React.FC<PresentationPlayerProps> = ({
             })}
           </div>
 
-          {/* Controls Row */}
-          <div className="flex items-center justify-between gap-2 text-xs flex-wrap">
-            <div className="flex items-center gap-1.5">
+          <div className="flex items-center justify-between gap-1.5 text-[11px] flex-wrap">
+            <div className="flex items-center gap-1">
               <button
                 onClick={() => {
                   stopAllSpeech();
@@ -475,7 +477,7 @@ export const PresentationPlayer: React.FC<PresentationPlayerProps> = ({
                 className="p-1.5 rounded-lg hover:bg-white/10 disabled:opacity-35 cursor-pointer"
                 title="Previous Slide (Left Arrow)"
               >
-                <SkipBack className="h-4 w-4" />
+                <SkipBack className="h-3.5 w-3.5" />
               </button>
 
               <button
@@ -488,10 +490,10 @@ export const PresentationPlayer: React.FC<PresentationPlayerProps> = ({
                     setIsPlaying(!isPlaying);
                   }
                 }}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-semibold cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-sky-500 hover:bg-sky-400 text-white font-semibold cursor-pointer"
                 title="Play / Pause Narration (Space)"
               >
-                {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+                {isPlaying ? <Pause className="h-3 w-3" /> : <Play className="h-3 w-3" />}
                 <span>{isPlaying ? 'Pause' : 'Speak'}</span>
               </button>
 
@@ -505,7 +507,7 @@ export const PresentationPlayer: React.FC<PresentationPlayerProps> = ({
                 className="p-1.5 rounded-lg hover:bg-white/10 disabled:opacity-35 cursor-pointer"
                 title="Next Slide (Right Arrow)"
               >
-                <SkipForward className="h-4 w-4" />
+                <SkipForward className="h-3.5 w-3.5" />
               </button>
 
               <button
@@ -523,41 +525,43 @@ export const PresentationPlayer: React.FC<PresentationPlayerProps> = ({
 
               <button
                 onClick={() => setManualMode((m) => !m)}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer ${
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-semibold border cursor-pointer ${
                   manualMode
                     ? 'bg-amber-500/20 border-amber-400/50 text-amber-300'
                     : 'bg-white/10 border-white/15 text-slate-200'
                 }`}
-                title="Switch between Auto-Advance Slides and Manual Presenter Control (Arrow Keys)"
+                title="Auto-Advance vs Manual Slide Control"
               >
                 {manualMode ? <Hand className="h-3 w-3" /> : <Sparkles className="h-3 w-3" />}
-                <span>{manualMode ? 'Manual Slides' : 'Auto Slides'}</span>
+                <span>{manualMode ? 'Manual' : 'Auto'}</span>
               </button>
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
-              <select
-                aria-label="Presentation Narrator Voice"
-                value={selectedVoiceURI}
-                onChange={(e) => setSelectedVoiceURI(e.target.value)}
-                className="max-w-[190px] px-2 py-1 rounded-lg bg-white/10 text-slate-100 border border-white/15 text-[11px] outline-none cursor-pointer"
-                title="Select Indian English or alternate narrator voice"
-              >
-                {HAS_LOCAL_SPEECH_BACKEND &&
-                  INDIAN_NEURAL_VOICES.map((nv) => (
-                    <option key={nv.id} value={nv.id} className="bg-slate-900 text-white">
-                      {nv.label}
+            <div className="flex items-center gap-1">
+              {!compactBar && (
+                <select
+                  aria-label="Presentation Narrator Voice"
+                  value={selectedVoiceURI}
+                  onChange={(e) => setSelectedVoiceURI(e.target.value)}
+                  className="max-w-[125px] px-1.5 py-1 rounded-lg bg-white/10 text-slate-100 border border-white/15 text-[10px] outline-none cursor-pointer"
+                  title="Select Indian English or alternate voice"
+                >
+                  {HAS_LOCAL_SPEECH_BACKEND &&
+                    INDIAN_NEURAL_VOICES.map((nv) => (
+                      <option key={nv.id} value={nv.id} className="bg-slate-900 text-white">
+                        {nv.label}
+                      </option>
+                    ))}
+                  {voices.map((v) => (
+                    <option key={v.voiceURI} value={v.voiceURI} className="bg-slate-900 text-white">
+                      {isIndianVoice(v) ? '🇮🇳 ' : ''}{v.name}
                     </option>
                   ))}
-                {voices.map((v) => (
-                  <option key={v.voiceURI} value={v.voiceURI} className="bg-slate-900 text-white">
-                    {isIndianVoice(v) ? '🇮🇳 ' : ''}{v.name} ({v.lang})
-                  </option>
-                ))}
-              </select>
+                </select>
+              )}
               <button
                 onClick={() => setSpeed((s) => (s === 1 ? 1.25 : 1))}
-                className="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/20 font-mono-num text-[11px] font-semibold cursor-pointer"
+                className="px-1.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 font-mono-num text-[10px] font-semibold cursor-pointer"
               >
                 {speed}x
               </button>
@@ -566,10 +570,10 @@ export const PresentationPlayer: React.FC<PresentationPlayerProps> = ({
                   if (!isMuted) stopAllSpeech();
                   setIsMuted(!isMuted);
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold cursor-pointer"
+                className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 cursor-pointer"
+                title={isMuted ? 'Unmute Audio' : 'Mute Audio'}
               >
                 {isMuted ? <VolumeX className="h-3.5 w-3.5 text-rose-400" /> : <Volume2 className="h-3.5 w-3.5 text-emerald-400" />}
-                <span>{isMuted ? 'Muted' : 'Audio On'}</span>
               </button>
             </div>
           </div>
