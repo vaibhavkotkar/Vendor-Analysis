@@ -41,6 +41,12 @@ export function App() {
   const [assistantMode, setAssistantMode] = useState<'chat' | 'voice'>('chat');
   const [activePresentation, setActivePresentation] = useState<VideoPresentation | null>(null);
   const [presentationVoiceURI, setPresentationVoiceURI] = useState<string | undefined>(undefined);
+  const [presentingBanner, setPresentingBanner] = useState<{
+    title: string;
+    subtitle: string;
+    sceneNum: number;
+    totalScenes: number;
+  } | null>(null);
 
   useEffect(() => {
     const unsub = subscribeDetailReady(() => setDataTick((t) => t + 1));
@@ -64,9 +70,17 @@ export function App() {
     handleStartPresentation(buildVideoPresentation('Give me executive KPI summary'));
   };
 
-  const handleApplyScene = (tab: NavTab, nextFilters: GlobalFilters) => {
+  const handleApplyScene = (
+    tab: NavTab,
+    nextFilters: GlobalFilters,
+    meta?: { title: string; subtitle: string; sceneNum: number; totalScenes: number },
+  ) => {
     setActiveTab(tab);
     setFilters(nextFilters);
+    if (meta) setPresentingBanner(meta);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   };
 
   return (
@@ -79,6 +93,7 @@ export function App() {
       setFilters={setFilters}
       onOpenVoice={openVoiceAgent}
       onStartVideoDemo={handleStartVideoDemo}
+      presentingBanner={activePresentation ? presentingBanner : null}
     >
       {activeTab === 'overview' && <OverviewPage filters={filters} onNavigate={setActiveTab} />}
       <Suspense fallback={<PageLoader />}>
@@ -95,7 +110,10 @@ export function App() {
         <Suspense fallback={null}>
           <PresentationPlayer
             presentation={activePresentation}
-            onClose={() => setActivePresentation(null)}
+            onClose={() => {
+              setActivePresentation(null);
+              setPresentingBanner(null);
+            }}
             onApplyScene={handleApplyScene}
             voiceURI={presentationVoiceURI}
           />

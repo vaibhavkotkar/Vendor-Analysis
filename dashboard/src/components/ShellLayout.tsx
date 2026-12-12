@@ -28,6 +28,7 @@ interface ShellLayoutProps {
   setFilters: React.Dispatch<React.SetStateAction<GlobalFilters>>;
   onOpenVoice: () => void;
   onStartVideoDemo: () => void;
+  presentingBanner?: { title: string; subtitle: string; sceneNum: number; totalScenes: number } | null;
   children: React.ReactNode;
 }
 
@@ -50,6 +51,7 @@ export const ShellLayout: React.FC<ShellLayoutProps> = ({
   setFilters,
   onOpenVoice,
   onStartVideoDemo,
+  presentingBanner,
   children,
 }) => {
   const themeClass = theme === 'dark' ? 'theme-dark' : theme === 'white' ? 'theme-white' : 'theme-mix';
@@ -291,6 +293,22 @@ export const ShellLayout: React.FC<ShellLayoutProps> = ({
             </div>
           </div>
         </header>
+
+        {/* Live Manual/Auto Presentation Spotlight Banner on Dashboard */}
+        {presentingBanner && (
+          <div className="mx-4 sm:mx-6 mt-4 rounded-2xl px-4 py-2.5 bg-gradient-to-r from-sky-500/15 via-indigo-500/15 to-amber-500/15 border border-sky-400/40 flex flex-wrap items-center justify-between gap-2 text-xs presenter-spotlight">
+            <div className="flex items-center gap-2.5">
+              <span className="h-2.5 w-2.5 rounded-full bg-rose-500 animate-ping" />
+              <span className="font-display font-bold text-sky-500">
+                LIVE PRESENTATION • Slide {presentingBanner.sceneNum}/{presentingBanner.totalScenes}
+              </span>
+              <span className="font-semibold">{presentingBanner.title}</span>
+            </div>
+            <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+              {presentingBanner.subtitle} • Use ◀ / ▶ or drag the presentation bar anywhere
+            </span>
+          </div>
+        )}
 
         {/* Page Body */}
         <main className="flex-1 p-4 sm:p-6 pb-24 max-w-[1600px] w-full mx-auto">
