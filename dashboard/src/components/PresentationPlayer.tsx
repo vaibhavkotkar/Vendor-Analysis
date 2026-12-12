@@ -285,7 +285,7 @@ export const PresentationPlayer: React.FC<PresentationPlayerProps> = ({
           ? 'inset-4 sm:inset-8 flex items-center justify-center'
           : dragPos
             ? ''
-            : 'bottom-20 left-4 right-4 lg:left-76 lg:right-6'
+            : 'bottom-20 left-4 right-4 lg:left-68 lg:right-6'
       }`}
     >
       <div
