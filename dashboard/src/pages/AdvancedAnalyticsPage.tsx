@@ -313,7 +313,7 @@ export const AdvancedAnalyticsPage: React.FC<AdvancedAnalyticsPageProps> = ({ fi
                     fontSize: 12,
                   }}
                 />
-                <Scatter name="Vendors" data={scatterVendors} fill="#38bdf8" fillOpacity={0.75} />
+                <Scatter name="Vendors" data={scatterVendors} fill="#38bdf8" fillOpacity={0.75} isAnimationActive={false} />
               </ScatterChart>
             </ResponsiveContainer>
           </div>
@@ -349,9 +349,9 @@ export const AdvancedAnalyticsPage: React.FC<AdvancedAnalyticsPageProps> = ({ fi
                   }}
                 />
                 <Legend />
-                <Bar dataKey="priceIndex2024" name="2024 Index" fill="#94a3b8" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="priceIndex2025" name="2025 Index" fill="#38bdf8" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="priceIndex2026" name="2026 Index" fill="#f59e0b" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="priceIndex2024" name="2024 Index" fill="#94a3b8" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                <Bar dataKey="priceIndex2025" name="2025 Index" fill="#38bdf8" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                <Bar dataKey="priceIndex2026" name="2026 Index" fill="#f59e0b" radius={[4, 4, 0, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </div>

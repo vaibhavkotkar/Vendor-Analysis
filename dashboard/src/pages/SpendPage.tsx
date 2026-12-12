@@ -123,7 +123,7 @@ export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
                     fontSize: 12,
                   }}
                 />
-                <Bar dataKey="spendCr" name="PO Spend (₹ Cr)" fill="#38bdf8" radius={[0, 6, 6, 0]} />
+                <Bar dataKey="spendCr" name="PO Spend (₹ Cr)" fill="#38bdf8" radius={[0, 6, 6, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -158,7 +158,7 @@ export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
                     fontSize: 12,
                   }}
                 />
-                <Bar dataKey="ppvCr" name="PPV Leakage (₹ Cr)" radius={[0, 6, 6, 0]}>
+                <Bar dataKey="ppvCr" name="PPV Leakage (₹ Cr)" radius={[0, 6, 6, 0]} isAnimationActive={false}>
                   {[...categories]
                     .sort((a, b) => b.ppvCr - a.ppvCr)
                     .map((entry, idx) => (
@@ -194,8 +194,8 @@ export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
                     fontSize: 12,
                   }}
                 />
-                <Bar yAxisId="left" dataKey="spendCr" name="Vendor Spend (₹ Cr)" fill="#0284c7" radius={[4, 4, 0, 0]} />
-                <Line yAxisId="right" type="monotone" dataKey="cumSpendPct" name="Cumulative Spend %" stroke="#f59e0b" strokeWidth={2.5} dot={false} />
+                <Bar yAxisId="left" dataKey="spendCr" name="Vendor Spend (₹ Cr)" fill="#0284c7" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                <Line yAxisId="right" type="monotone" dataKey="cumSpendPct" name="Cumulative Spend %" stroke="#f59e0b" strokeWidth={2.5} dot={false} isAnimationActive={false} />
               </ComposedChart>
             </ResponsiveContainer>
           </div>

@@ -81,8 +81,8 @@ export const RiskPage: React.FC<RiskPageProps> = ({ filters }) => {
                   }}
                 />
                 <Legend />
-                <Bar dataKey="monsoonAvgDelay" name="Monsoon Avg Delay (Days)" fill="#38bdf8" radius={[5, 5, 0, 0]} />
-                <Bar dataKey="nonMonsoonAvgDelay" name="Non-Monsoon Avg Delay (Days)" fill="#94a3b8" radius={[5, 5, 0, 0]} />
+                <Bar dataKey="monsoonAvgDelay" name="Monsoon Avg Delay (Days)" fill="#38bdf8" radius={[5, 5, 0, 0]} isAnimationActive={false} />
+                <Bar dataKey="nonMonsoonAvgDelay" name="Non-Monsoon Avg Delay (Days)" fill="#94a3b8" radius={[5, 5, 0, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -107,6 +107,7 @@ export const RiskPage: React.FC<RiskPageProps> = ({ filters }) => {
                     innerRadius={45}
                     outerRadius={75}
                     paddingAngle={3}
+                    isAnimationActive={false}
                   >
                     {auditOutcomes.map((_, i) => (
                       <Cell key={i} fill={['#10b981', '#f59e0b', '#f43f5e'][i % 3]} />

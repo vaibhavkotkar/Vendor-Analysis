@@ -145,7 +145,7 @@ export const VendorsPage: React.FC<VendorsPageProps> = ({ filters }) => {
                   fontSize: 12,
                 }}
               />
-              <Bar dataKey="rejectedQty" name="Rejected Qty" radius={[6, 6, 0, 0]}>
+              <Bar dataKey="rejectedQty" name="Rejected Qty" radius={[6, 6, 0, 0]} isAnimationActive={false}>
                 {defectReasons.map((_, i) => (
                   <Cell key={i} fill={['#f43f5e', '#f59e0b', '#fb7185', '#38bdf8', '#a78bfa', '#10b981'][i % 6]} />
                 ))}

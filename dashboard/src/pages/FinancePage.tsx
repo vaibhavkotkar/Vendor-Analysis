@@ -121,8 +121,8 @@ export const FinancePage: React.FC<FinancePageProps> = ({ filters }) => {
                   }}
                 />
                 <Legend />
-                <Bar dataKey="outstandingCr" name="Total Outstanding (₹ Cr)" fill="#38bdf8" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="msmeOutstandingCr" name="MSME Outstanding (₹ Cr)" fill="#f43f5e" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="outstandingCr" name="Total Outstanding (₹ Cr)" fill="#38bdf8" radius={[6, 6, 0, 0]} isAnimationActive={false} />
+                <Bar dataKey="msmeOutstandingCr" name="MSME Outstanding (₹ Cr)" fill="#f43f5e" radius={[6, 6, 0, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -148,7 +148,7 @@ export const FinancePage: React.FC<FinancePageProps> = ({ filters }) => {
                     fontSize: 12,
                   }}
                 />
-                <Bar dataKey="count" name="Flagged Invoices" fill="#f59e0b" radius={[0, 6, 6, 0]} />
+                <Bar dataKey="count" name="Flagged Invoices" fill="#f59e0b" radius={[0, 6, 6, 0]} isAnimationActive={false} />
               </BarChart>
             </ResponsiveContainer>
           </div>
