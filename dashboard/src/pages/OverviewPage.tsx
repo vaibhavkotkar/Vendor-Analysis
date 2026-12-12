@@ -12,8 +12,18 @@ import {
   BarChart,
   Cell,
 } from 'recharts';
-import { ArrowUpRight, Sparkles, TrendingDown, ShieldCheck, IndianRupee } from 'lucide-react';
-import { DATA, formatCr, getFilteredMonthly, computeFilteredSnapshot } from '../data/dataService';
+import {
+  ArrowUpRight,
+  Sparkles,
+  TrendingDown,
+  ShieldCheck,
+  IndianRupee,
+  FileText,
+  Wallet,
+  Lock,
+  ShoppingCart,
+} from 'lucide-react';
+import { DATA, formatCr, getFilteredMonthly, computeFilteredSnapshot, hasActiveFilters } from '../data/dataService';
 import type { GlobalFilters, NavTab } from '../types/analytics';
 import { KpiCard } from '../components/KpiCard';
 
@@ -33,84 +43,199 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ filters, onNavigate 
   const ct = DATA.controlTotals;
   const monthly = getFilteredMonthly(filters);
   const snap = computeFilteredSnapshot(filters);
+  const isFiltered = hasActiveFilters(filters);
+
+  const activeScopeParts = [
+    filters.year !== 'ALL' ? `Year: ${filters.year}` : null,
+    filters.region !== 'ALL' ? `Region: ${filters.region}` : null,
+    filters.category !== 'ALL' ? `Category: ${filters.category}` : null,
+    filters.tier !== 'ALL' ? `Tier: ${filters.tier}` : null,
+  ].filter(Boolean) as string[];
+
+  const heroCards = [
+    {
+      label: 'Total PO Spend',
+      value: formatCr(snap.poSpendCr),
+      sub: `${snap.poCount.toLocaleString('en-IN')} Purchase Orders`,
+      icon: ShoppingCart,
+      accent: 'text-sky-400',
+    },
+    {
+      label: 'Invoiced Volume',
+      value: formatCr(snap.invoicedCr),
+      sub: `${snap.invoiceCount.toLocaleString('en-IN')} Vendor Bills`,
+      icon: FileText,
+      accent: 'text-indigo-400',
+    },
+    {
+      label: 'Open Payables',
+      value: formatCr(snap.outstandingCr),
+      sub: `${formatCr(snap.paidCr)} Settled`,
+      icon: Wallet,
+      accent: 'text-amber-400',
+    },
+    {
+      label: 'Retention Held',
+      value: formatCr(snap.retentionCr),
+      sub: snap.retentionCr === 0 && isFiltered ? '5% DLP on Civil/MEP/HVAC/Facade' : '5% DLP Reserve',
+      icon: Lock,
+      accent: 'text-emerald-400',
+    },
+  ];
 
   return (
     <div className="space-y-6">
-      {/* Hero Executive Banner */}
-      <section className="hero-banner rounded-3xl p-6 sm:p-7 relative overflow-hidden">
-        <div className="relative z-10 flex flex-col xl:flex-row xl:items-center justify-between gap-6">
-          <div className="max-w-2xl">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-400/30 mb-3">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              Enterprise Procurement & Supply Chain Command Center (2024–2026)
-            </div>
-            <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight mb-2">
-              Construction Vendor Governance & Cash-Flow Intelligence
-            </h1>
-            <p className="text-sm leading-relaxed opacity-85">
-              Real-time analytical telemetry reconciled across{' '}
-              <strong className="font-semibold">{ct.recordsTotal.toLocaleString('en-IN')} records</strong>{' '}
-              ({ct.poCount.toLocaleString('en-IN')} POs, {ct.invoiceCount.toLocaleString('en-IN')} Invoices,{' '}
-              {ct.auditCount.toLocaleString('en-IN')} Site Audits) spanning {ct.projectCount} projects and{' '}
-              {ct.vendorCount} vendors. Unlocking{' '}
-              <strong className="text-amber-400 font-semibold">₹22.5 Cr – ₹31.0 Cr</strong> in annual savings.
-            </p>
-          </div>
+      {/* Executive Command Header */}
+      <section className="hero-banner rounded-2xl p-5 sm:p-6">
+        <div className="flex flex-col gap-5">
+          {/* Top Row: Eyebrow + Title + Action */}
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="space-y-2 max-w-3xl">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold tracking-wide uppercase whitespace-nowrap bg-sky-500/15 text-sky-400 border border-sky-400/25">
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                  Procurement &amp; Supply Chain Command Center
+                </span>
+                <span
+                  className="inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-mono-num font-semibold whitespace-nowrap border"
+                  style={{
+                    backgroundColor: 'var(--hero-tile-bg)',
+                    borderColor: 'var(--hero-tile-border)',
+                    color: 'var(--hero-muted)',
+                  }}
+                >
+                  {filters.year === 'ALL' ? 'FY 2024–2026' : `FY ${filters.year}`} • {ct.projectCount} Sites • {ct.vendorCount} Vendors
+                </span>
+              </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 shrink-0">
-            {[
-              { label: 'Total PO Spend', value: formatCr(snap.poSpendCr), sub: `${snap.poCount.toLocaleString('en-IN')} POs` },
-              { label: 'Invoiced Volume', value: formatCr(snap.invoicedCr), sub: `${snap.invoiceCount.toLocaleString('en-IN')} Bills` },
-              { label: 'Open Payables', value: formatCr(snap.outstandingCr), sub: 'Working Capital' },
-              { label: 'Retention Held', value: formatCr(snap.retentionCr), sub: '5% DLP Reserve' },
-            ].map((stat) => (
-              <div
-                key={stat.label}
-                className="rounded-2xl p-3.5 border backdrop-blur-sm"
+              <h1 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight leading-snug">
+                Construction Vendor Governance &amp; Cash-Flow Intelligence
+              </h1>
+
+              <p className="text-xs sm:text-sm leading-relaxed" style={{ color: 'var(--hero-muted)' }}>
+                {isFiltered ? (
+                  <>
+                    Viewing active filter slice (<strong style={{ color: 'var(--hero-text)' }}>{activeScopeParts.join(' • ')}</strong>).
+                    All KPI scorecards, cash-flow metrics, and charts below are dynamically recalculated.
+                  </>
+                ) : (
+                  <>
+                    Enterprise baseline reconciled across{' '}
+                    <strong style={{ color: 'var(--hero-text)' }}>{ct.recordsTotal.toLocaleString('en-IN')} records</strong>{' '}
+                    ({ct.poCount.toLocaleString('en-IN')} POs, {ct.invoiceCount.toLocaleString('en-IN')} invoices,{' '}
+                    {ct.auditCount.toLocaleString('en-IN')} site audits), targeting{' '}
+                    <strong className="text-amber-400 font-semibold">₹22.5 Cr – ₹31.0 Cr</strong> in annual savings.
+                  </>
+                )}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <button
+                onClick={() => onNavigate('analytics')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold bg-sky-500 hover:bg-sky-600 text-white shadow-sm transition cursor-pointer"
+              >
+                <Sparkles className="h-3.5 w-3.5" /> Open AI Studio
+              </button>
+              <button
+                onClick={() => onNavigate('brd')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer"
                 style={{
-                  backgroundColor: 'rgba(255,255,255,0.06)',
-                  borderColor: 'rgba(148,163,184,0.22)',
+                  backgroundColor: 'var(--hero-tile-bg)',
+                  borderColor: 'var(--hero-tile-border)',
+                  color: 'var(--hero-text)',
                 }}
               >
-                <div className="text-[11px] opacity-75 mb-1">{stat.label}</div>
-                <div className="text-lg sm:text-xl font-display font-extrabold font-mono-num">{stat.value}</div>
-                <div className="text-[11px] opacity-70 mt-0.5">{stat.sub}</div>
-              </div>
-            ))}
+                BRD Governance <ArrowUpRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+
+          {/* Symmetrical 4-Card Primary Telemetry Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+            {heroCards.map((card) => {
+              const Icon = card.icon;
+              return (
+                <div
+                  key={card.label}
+                  className="rounded-xl px-4 py-3.5 border flex items-start justify-between gap-3"
+                  style={{
+                    backgroundColor: 'var(--hero-tile-bg)',
+                    borderColor: 'var(--hero-tile-border)',
+                  }}
+                >
+                  <div className="min-w-0">
+                    <div className="text-[11px] font-medium uppercase tracking-wider" style={{ color: 'var(--hero-muted)' }}>
+                      {card.label}
+                    </div>
+                    <div className="text-xl sm:text-2xl font-display font-extrabold font-mono-num tracking-tight mt-1">
+                      {card.value}
+                    </div>
+                    <div className="text-[11px] mt-1 truncate" style={{ color: 'var(--hero-muted)' }}>
+                      {card.sub}
+                    </div>
+                  </div>
+                  <div
+                    className="p-2 rounded-lg border shrink-0"
+                    style={{
+                      backgroundColor: 'rgba(148,163,184,0.08)',
+                      borderColor: 'var(--hero-tile-border)',
+                    }}
+                  >
+                    <Icon className={`h-4 w-4 ${card.accent}`} />
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      {/* Active Slice Context Banner if filters active */}
-      {(filters.region !== 'ALL' || filters.category !== 'ALL' || filters.tier !== 'ALL' || filters.year !== 'ALL') && (
-        <div className="surface-card rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs border border-sky-500/30">
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="font-semibold text-sky-500">Live Filtered Slice Active:</span>
-            <span>POs: <strong className="font-mono-num">{snap.poCount.toLocaleString('en-IN')}</strong></span>
-            <span>Spend: <strong className="font-mono-num">{formatCr(snap.poSpendCr)}</strong></span>
-            <span>PPV: <strong className="font-mono-num">{formatCr(snap.ppvCr, true)}</strong></span>
-            <span>OTIF: <strong className="font-mono-num">{snap.otifPct}%</strong></span>
+      {/* Active Slice Diagnostic Strip (No redundant spend/PO duplication) */}
+      {isFiltered && (
+        <div className="surface-card rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs border-l-4 border-l-sky-500">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-bold text-sky-500 uppercase tracking-wider text-[11px]">Active Slice:</span>
+            {activeScopeParts.map((part) => (
+              <span key={part} className="px-2.5 py-0.5 rounded-md surface-elevated font-semibold text-[11px]">
+                {part}
+              </span>
+            ))}
           </div>
-          <span style={{ color: 'var(--text-muted)' }}>All 16 KPIs & charts below recalculated dynamically</span>
+          <div className="flex flex-wrap items-center gap-4 font-mono-num text-xs">
+            <span>
+              PPV:{' '}
+              <strong className={snap.ppvCr > 0 ? 'text-rose-500' : 'text-emerald-500'}>
+                {formatCr(snap.ppvCr, true)}
+              </strong>
+            </span>
+            <span>
+              OTIF: <strong className={snap.otifPct >= 85 ? 'text-emerald-500' : 'text-amber-500'}>{snap.otifPct}%</strong>
+            </span>
+            <span>
+              Emergency POs: <strong>{snap.emergPct}%</strong>
+            </span>
+          </div>
         </div>
       )}
 
       {/* Primary Charts Row */}
-      <section className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+      <section className="grid grid-cols-1 xl:grid-cols-3 gap-5">
         {/* 36-Month Spend & OTIF / PPV Trajectory */}
         <div className="surface-card rounded-2xl p-5 xl:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
+              <div className="text-[10px] font-bold uppercase tracking-widest text-sky-500 mb-0.5">Time-Series Telemetry</div>
               <h2 className="font-display text-base font-bold">Monthly PO Spend (₹ Cr) vs OTIF Delivery %</h2>
               <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                36-month operational trend • Notice Jun–Sep monsoon OTIF dips across 2024–2026
+                Seasonal Jun–Sep monsoon OTIF dips vs emergency spend spikes
               </p>
             </div>
             <button
-              onClick={() => onNavigate('analytics')}
-              className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg bg-sky-500/15 text-sky-500 hover:bg-sky-500/25 cursor-pointer"
+              onClick={() => onNavigate('spend')}
+              className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg surface-elevated hover:border-sky-500/40 cursor-pointer"
             >
-              <Sparkles className="h-3.5 w-3.5" /> Open Predictive Studio
+              Spend Drilldown <ArrowUpRight className="h-3.5 w-3.5" />
             </button>
           </div>
           <div className="h-72">
@@ -119,12 +244,12 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ filters, onNavigate 
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
                 <XAxis dataKey="ym" tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} minTickGap={24} />
                 <YAxis yAxisId="left" tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} unit=" Cr" />
-                <YAxis yAxisId="right" orientation="right" domain={[40, 95]} tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} unit="%" />
+                <YAxis yAxisId="right" orientation="right" domain={[35, 95]} tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} unit="%" />
                 <Tooltip
                   contentStyle={{
                     backgroundColor: 'var(--bg-card)',
                     borderColor: 'var(--border-strong)',
-                    borderRadius: 12,
+                    borderRadius: 10,
                     color: 'var(--text-primary)',
                     fontSize: 12,
                   }}
@@ -134,8 +259,8 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ filters, onNavigate 
                   type="monotone"
                   dataKey="spendCr"
                   name="PO Spend (₹ Cr)"
-                  fill="rgba(56, 189, 248, 0.2)"
-                  stroke="#38bdf8"
+                  fill="rgba(14, 165, 233, 0.16)"
+                  stroke="#0ea5e9"
                   strokeWidth={2}
                   isAnimationActive={false}
                 />
@@ -149,19 +274,20 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ filters, onNavigate 
         {/* Tier Reliability vs Spend Share */}
         <div className="surface-card rounded-2xl p-5 flex flex-col justify-between">
           <div>
-            <h2 className="font-display text-base font-bold">Vendor Tier Performance Gap</h2>
+            <div className="text-[10px] font-bold uppercase tracking-widest text-amber-500 mb-0.5">Supplier Stratification</div>
+            <h2 className="font-display text-base font-bold">Vendor Tier OTIF Performance</h2>
             <p className="text-xs mb-4" style={{ color: 'var(--text-muted)' }}>
-              Tier-1 Strategic vs Tier-4 Ad-hoc OTIF & Price Premium
+              Strategic Tier-1 reliability vs Tier-4 ad-hoc tail risk
             </p>
             <div className="h-52">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={snap.tiers} layout="vertical" margin={{ left: 10, right: 20 }}>
+                <BarChart data={snap.tiers} layout="vertical" margin={{ left: 8, right: 20 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
                   <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} unit="%" />
                   <YAxis
                     type="category"
                     dataKey="tier"
-                    width={110}
+                    width={95}
                     tick={{ fontSize: 11, fill: 'var(--chart-tick)' }}
                     tickFormatter={(v: string) => v.replace(' Strategic', '').replace(' Preferred', '').replace(' Standard', '').replace(' Ad-hoc', '')}
                   />
@@ -169,14 +295,14 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ filters, onNavigate 
                     contentStyle={{
                       backgroundColor: 'var(--bg-card)',
                       borderColor: 'var(--border-strong)',
-                      borderRadius: 12,
+                      borderRadius: 10,
                       color: 'var(--text-primary)',
                       fontSize: 12,
                     }}
                   />
                   <Bar dataKey="otifPct" name="OTIF %" radius={[0, 6, 6, 0]} isAnimationActive={false}>
                     {snap.tiers.map((_, idx) => (
-                      <Cell key={idx} fill={['#10b981', '#38bdf8', '#f59e0b', '#f43f5e'][idx % 4]} />
+                      <Cell key={idx} fill={['#10b981', '#0ea5e9', '#f59e0b', '#f43f5e'][idx % 4]} />
                     ))}
                   </Bar>
                 </BarChart>
@@ -184,26 +310,27 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ filters, onNavigate 
             </div>
           </div>
 
-          <div className="mt-3 pt-3 border-t grid grid-cols-2 gap-2 text-xs" style={{ borderColor: 'var(--border-subtle)' }}>
-            <div className="surface-elevated rounded-xl p-2.5">
-              <div style={{ color: 'var(--text-muted)' }}>Top 20% Vendors</div>
-              <div className="font-bold font-mono-num text-sm">{ct.top20SpendSharePct}% of Spend</div>
+          <div className="mt-3 pt-3 border-t grid grid-cols-2 gap-2.5 text-xs" style={{ borderColor: 'var(--border-subtle)' }}>
+            <div className="surface-elevated rounded-xl p-3">
+              <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>Top 20% Pareto Share</div>
+              <div className="font-bold font-mono-num text-sm mt-0.5">{ct.top20SpendSharePct}% of Spend</div>
             </div>
-            <div className="surface-elevated rounded-xl p-2.5">
-              <div style={{ color: 'var(--text-muted)' }}>Annual Savings Target</div>
-              <div className="font-bold font-mono-num text-sm text-emerald-500">₹22.5 – ₹31.0 Cr</div>
+            <div className="surface-elevated rounded-xl p-3">
+              <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>Savings Target</div>
+              <div className="font-bold font-mono-num text-sm text-emerald-500 mt-0.5">₹22.5 – ₹31.0 Cr</div>
             </div>
           </div>
         </div>
       </section>
 
       {/* 16 BRD KPIs Grouped by 4 Balanced Scorecard Pillars */}
-      <section className="space-y-6">
+      <section className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
+            <div className="text-[10px] font-bold uppercase tracking-widest text-sky-500 mb-0.5">Balanced Scorecard</div>
             <h2 className="font-display text-lg font-bold">Enterprise Business KPI Framework (16 Core BRD Metrics)</h2>
             <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-              Computed directly from the 6-table Star Schema & benchmarked against BRD-PROC-2026-01 12-month targets
+              Benchmarked against BRD-PROC-2026-01 12-month operational targets • Hover info icon for exact formula
             </p>
           </div>
           <button
@@ -218,9 +345,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ filters, onNavigate 
           const items = snap.kpis.filter((k) => k.pillar === pillar);
           return (
             <div key={pillar} className="space-y-3">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 border-b pb-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
                 <span className="h-2 w-2 rounded-full bg-sky-500" />
-                <h3 className="font-display text-sm font-bold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
+                <h3 className="font-display text-xs font-bold uppercase tracking-widest" style={{ color: 'var(--text-secondary)' }}>
                   {pillar} Pillar ({items.length} KPIs)
                 </h3>
               </div>

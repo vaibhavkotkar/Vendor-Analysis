@@ -61,7 +61,7 @@ export const ShellLayout: React.FC<ShellLayoutProps> = ({
     <div className={`${themeClass} app-shell flex flex-col lg:flex-row transition-colors duration-200`}>
       {/* Left Navigation Sidebar */}
       <aside
-        className="w-full lg:w-72 shrink-0 flex flex-col border-b lg:border-b-0 lg:border-r"
+        className="w-full lg:w-64 shrink-0 flex flex-col border-b lg:border-b-0 lg:border-r"
         style={{
           backgroundColor: 'var(--bg-sidebar)',
           borderColor: 'var(--border-subtle)',
@@ -69,24 +69,24 @@ export const ShellLayout: React.FC<ShellLayoutProps> = ({
         }}
       >
         {/* Brand Header */}
-        <div className="px-5 py-5 border-b flex items-center justify-between" style={{ borderColor: 'var(--border-subtle)' }}>
+        <div className="px-4 py-4 border-b flex items-center justify-between" style={{ borderColor: 'var(--border-subtle)' }}>
           <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl bg-gradient-to-br from-sky-500 via-cyan-500 to-amber-500 flex items-center justify-center text-white shadow-lg shadow-sky-500/20">
-              <Building2 className="h-5 w-5" />
+            <div className="h-9 w-9 rounded-xl bg-gradient-to-br from-sky-500 via-cyan-500 to-indigo-600 flex items-center justify-center text-white shadow-md shadow-sky-500/20">
+              <Building2 className="h-4 w-4" />
             </div>
             <div>
-              <div className="font-display font-extrabold tracking-tight text-base leading-tight">
+              <div className="font-display font-extrabold tracking-tight text-sm leading-tight">
                 BuildIQ<span className="text-amber-400">.</span>Procure
               </div>
-              <div className="text-[11px] font-medium" style={{ color: 'var(--sidebar-muted)' }}>
-                BRD-PROC-2026-01 • Enterprise
+              <div className="text-[10px] font-medium tracking-wide uppercase" style={{ color: 'var(--sidebar-muted)' }}>
+                BRD-PROC-2026-01
               </div>
             </div>
           </div>
         </div>
 
         {/* Navigation Links */}
-        <nav className="p-3 flex lg:flex-col gap-1.5 overflow-x-auto lg:overflow-visible flex-1">
+        <nav className="p-2.5 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible flex-1">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -94,17 +94,17 @@ export const ShellLayout: React.FC<ShellLayoutProps> = ({
               <button
                 key={item.id}
                 onClick={() => setActiveTab(item.id)}
-                className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-left transition-all shrink-0 lg:shrink cursor-pointer"
+                className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-left transition-all shrink-0 lg:shrink cursor-pointer relative"
                 style={{
                   background: active ? 'var(--sidebar-active-bg)' : 'transparent',
                   color: active ? 'var(--sidebar-active-text)' : 'var(--sidebar-text)',
-                  border: active ? '1px solid var(--border-strong)' : '1px solid transparent',
+                  borderLeft: active ? '3px solid var(--accent-primary)' : '3px solid transparent',
                 }}
               >
                 <Icon className="h-4 w-4 shrink-0" />
                 <div className="min-w-0">
-                  <div className="text-sm font-semibold leading-tight truncate">{item.label}</div>
-                  <div className="text-[11px] truncate opacity-70">{item.sub}</div>
+                  <div className="text-xs font-semibold leading-tight truncate">{item.label}</div>
+                  <div className="text-[10px] truncate opacity-65">{item.sub}</div>
                 </div>
               </button>
             );
