@@ -19,6 +19,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { answerDataQuestion, type AssistantAnswer } from '../utils/aiQueryEngine';
+import { ensureDetailDataLoaded } from '../data/dataService';
 import { buildVideoPresentation, type VideoPresentation } from '../utils/presentationEngine';
 import {
   HAS_LOCAL_SPEECH_BACKEND,
@@ -183,19 +184,21 @@ export const AssistantWidget: React.FC<AssistantWidgetProps> = ({
     });
   };
 
-  const launchVideoForQuestion = (questionText: string) => {
+  const launchVideoForQuestion = async (questionText: string) => {
     cancelListening();
     stopSpeaking();
     setIsOpen(false);
+    await ensureDetailDataLoaded();
     const pres = buildVideoPresentation(questionText);
     onStartPresentation(pres, selectedVoiceURI);
   };
 
-  const fulfillMessageFormat = (
+  const fulfillMessageFormat = async (
     messageId: string,
     queryText: string,
     format: 'chat' | 'voice' | 'presentation' | 'all',
   ) => {
+    await ensureDetailDataLoaded();
     const answer = answerDataQuestion(queryText);
 
     setMessages((prev) =>
@@ -232,9 +235,10 @@ export const AssistantWidget: React.FC<AssistantWidgetProps> = ({
     }
   };
 
-  const handleQuery = (queryText: string, fromVoice = false) => {
+  const handleQuery = async (queryText: string, fromVoice = false) => {
     const trimmed = queryText.trim();
     if (!trimmed) return;
+    await ensureDetailDataLoaded();
 
     const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const userMsgId = `${Date.now()}-u`;
