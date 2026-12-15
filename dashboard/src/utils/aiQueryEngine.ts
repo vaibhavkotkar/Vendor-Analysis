@@ -304,6 +304,20 @@ export function answerDataQuestion(rawQuery: string): AssistantAnswer {
     };
   }
 
+  // 10c. BRD Brief / Document summary
+  if (ql.includes('brd') || ql.includes('requirement') || ql.includes('brief') || ql.includes('roadmap') || ql.includes('lever')) {
+    return {
+      text: `**BRD-PROC-2026-01 Executive Brief (6 Sections | 2024–2026 Baseline):**\n• **Diagnostic Baseline:** **${formatCr(ct.poSpendCr)}** PO spend across **${ct.projectCount}** sites & **${ct.vendorCount}** vendors; **11.8%** emergency POs drive **${DATA.kpis[0].display}** PPV leakage and **${DATA.kpis[4].display}** OTIF.\n• **Controls (FR-01–08 & NFR-01–03):** Automated +2% rate-card locks, emergency gatekeeper, 0–100 Vendor Scorecard, 3-way match, MSME ≤45d tracker, monsoon buffers, and EHS suspension alerts.\n• **Value Opportunity:** 5 levers unlock **₹22.5 Cr – ₹31.0 Cr** annually across Horizons 1–3 (2027–2029).`,
+      speechText: `Here is the executive brief of BRD PROC 2026 01. Across ${ct.poSpendCr} crore rupees in baseline spend, 11.8 percent emergency orders cause 15.90 crore rupees in price variance leakage and 63.5 percent on-time in-full delivery. Enforcing requirements F R 01 through F R 08 and executing the 5 cost-saving levers unlocks 22.5 to 31 crore rupees annually across 2027 to 2029.`,
+      metrics: [
+        { label: 'Annual Savings Target', value: '₹22.5–31.0 Cr', tone: 'good' },
+        { label: 'Core KPIs', value: '16 KPIs (4 Pillars)' },
+        { label: 'Controls', value: 'FR-01–08 / NFR-01–03' },
+      ],
+      suggestedTab: { tab: 'brd-brief', label: 'Open BRD Executive Brief' },
+    };
+  }
+
   // 11. Default Executive KPI & BRD Explanation
   return {
     text: `**Executive Procurement Explanation (${ct.recordsTotal.toLocaleString('en-IN')} Records | 2024–2026):**\n• **Portfolio Scale:** **${formatCr(ct.poSpendCr)}** PO spend across **${ct.poCount.toLocaleString('en-IN')}** POs, **${ct.projectCount}** projects, and **${ct.vendorCount}** vendors; **${formatCr(ct.invoicedCr)}** invoiced, **${formatCr(ct.outstandingCr)}** open payables, and **${formatCr(ct.retentionCr)}** retention held.\n• **Core Diagnostic:** Unplanned emergency orders (**${DATA.kpis[2].display}**) drive **${DATA.kpis[0].display}** in PPV leakage, while monsoon transit disruptions hold OTIF at **${DATA.kpis[4].display}** (vs ≥85% target).\n• **Opportunity:** Executing the 5 BRD levers unlocks **₹22.5 Cr – ₹31.0 Cr** in annual savings.`,

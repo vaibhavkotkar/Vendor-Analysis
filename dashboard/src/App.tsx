@@ -13,6 +13,7 @@ const AdvancedAnalyticsPage = lazy(() =>
   import('./pages/AdvancedAnalyticsPage').then((m) => ({ default: m.AdvancedAnalyticsPage })),
 );
 const BrdPage = lazy(() => import('./pages/BrdPage').then((m) => ({ default: m.BrdPage })));
+const BrdBriefPage = lazy(() => import('./pages/BrdBriefPage').then((m) => ({ default: m.BrdBriefPage })));
 const DataDetailsPage = lazy(() =>
   import('./pages/DataDetailsPage').then((m) => ({ default: m.DataDetailsPage })),
 );
@@ -106,6 +107,7 @@ export function App() {
         {activeTab === 'risk' && <RiskPage filters={filters} />}
         {activeTab === 'analytics' && <AdvancedAnalyticsPage filters={filters} />}
         {activeTab === 'brd' && <BrdPage />}
+        {activeTab === 'brd-brief' && <BrdBriefPage onNavigate={setActiveTab} />}
         {activeTab === 'data' && <DataDetailsPage />}
       </Suspense>
 

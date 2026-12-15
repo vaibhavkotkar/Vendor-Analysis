@@ -8,6 +8,7 @@ export type NavTab =
   | 'risk'
   | 'analytics'
   | 'brd'
+  | 'brd-brief'
   | 'data';
 
 export interface GlobalFilters {
