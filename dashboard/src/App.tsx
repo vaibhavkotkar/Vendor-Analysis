@@ -13,6 +13,9 @@ const AdvancedAnalyticsPage = lazy(() =>
   import('./pages/AdvancedAnalyticsPage').then((m) => ({ default: m.AdvancedAnalyticsPage })),
 );
 const BrdPage = lazy(() => import('./pages/BrdPage').then((m) => ({ default: m.BrdPage })));
+const DataDetailsPage = lazy(() =>
+  import('./pages/DataDetailsPage').then((m) => ({ default: m.DataDetailsPage })),
+);
 const PresentationPlayer = lazy(() =>
   import('./components/PresentationPlayer').then((m) => ({ default: m.PresentationPlayer })),
 );
@@ -103,6 +106,7 @@ export function App() {
         {activeTab === 'risk' && <RiskPage filters={filters} />}
         {activeTab === 'analytics' && <AdvancedAnalyticsPage filters={filters} />}
         {activeTab === 'brd' && <BrdPage />}
+        {activeTab === 'data' && <DataDetailsPage />}
       </Suspense>
 
       {/* Interactive AI Video Presentation Player with Live Filter & Page Automation */}

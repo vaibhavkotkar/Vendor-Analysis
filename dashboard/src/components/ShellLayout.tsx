@@ -15,6 +15,7 @@ import {
   Building2,
   Database,
   Film,
+  Table2,
 } from 'lucide-react';
 import type { GlobalFilters, NavTab, ThemeMode } from '../types/analytics';
 import { DATA, formatCr, hasActiveFilters } from '../data/dataService';
@@ -40,6 +41,7 @@ const NAV_ITEMS: { id: NavTab; label: string; sub: string; icon: React.Component
   { id: 'risk', label: 'Projects, Monsoon & EHS', sub: '60 Sites & FR-08 Alerts', icon: ShieldAlert },
   { id: 'analytics', label: 'Advanced AI Studio', sub: 'ML Delay, What-If & Prices', icon: Sparkles },
   { id: 'brd', label: 'BRD & Roadmap', sub: 'FR-01–08 & 2027–29 Plan', icon: FileCheck2 },
+  { id: 'data', label: 'Data Details', sub: '6-Table Schema & Dictionary', icon: Table2 },
 ];
 
 export const ShellLayout: React.FC<ShellLayoutProps> = ({

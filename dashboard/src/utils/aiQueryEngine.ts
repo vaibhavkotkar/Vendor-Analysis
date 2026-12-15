@@ -290,6 +290,20 @@ export function answerDataQuestion(rawQuery: string): AssistantAnswer {
     };
   }
 
+  // 10b. Data dictionary / schema / tables
+  if (ql.includes('schema') || ql.includes('dictionary') || ql.includes('table') || ql.includes('column') || ql.includes('data detail') || ql.includes('data description')) {
+    return {
+      text: `**6-Table Construction Procurement Star Schema (${ct.recordsTotal.toLocaleString('en-IN')} Rows | Jan 2024 – Dec 2026):**\n• **Dimensions:** \`dim_vendors.csv\` (${ct.vendorCount} vendors), \`dim_projects.csv\` (${ct.projectCount} sites), \`dim_materials_services.csv\` (${ct.itemCount} BOQ items).\n• **Facts:** \`fact_purchase_orders.csv\` (${ct.poCount.toLocaleString('en-IN')} POs), \`fact_invoices_payments.csv\` (${ct.invoiceCount.toLocaleString('en-IN')} bills), \`fact_vendor_site_audits.csv\` (${ct.auditCount.toLocaleString('en-IN')} audits).\n• Open the **Data Details** page to inspect every column, key relationship, and sample CSV value.`,
+      speechText: `The dataset follows a 6-table star schema totaling ${ct.recordsTotal} rows from January 2024 to December 2026. It includes 3 dimension tables for 250 vendors, 60 projects, and 144 B O Q items, joined to 3 fact tables for purchase orders, invoices, and site safety audits.`,
+      metrics: [
+        { label: 'Total Rows', value: ct.recordsTotal.toLocaleString('en-IN') },
+        { label: 'Tables', value: '3 Dim + 3 Fact' },
+        { label: 'Time Window', value: '2024–2026' },
+      ],
+      suggestedTab: { tab: 'data', label: 'Open Data Details & Dictionary' },
+    };
+  }
+
   // 11. Default Executive KPI & BRD Explanation
   return {
     text: `**Executive Procurement Explanation (${ct.recordsTotal.toLocaleString('en-IN')} Records | 2024–2026):**\n• **Portfolio Scale:** **${formatCr(ct.poSpendCr)}** PO spend across **${ct.poCount.toLocaleString('en-IN')}** POs, **${ct.projectCount}** projects, and **${ct.vendorCount}** vendors; **${formatCr(ct.invoicedCr)}** invoiced, **${formatCr(ct.outstandingCr)}** open payables, and **${formatCr(ct.retentionCr)}** retention held.\n• **Core Diagnostic:** Unplanned emergency orders (**${DATA.kpis[2].display}**) drive **${DATA.kpis[0].display}** in PPV leakage, while monsoon transit disruptions hold OTIF at **${DATA.kpis[4].display}** (vs ≥85% target).\n• **Opportunity:** Executing the 5 BRD levers unlocks **₹22.5 Cr – ₹31.0 Cr** in annual savings.`,
