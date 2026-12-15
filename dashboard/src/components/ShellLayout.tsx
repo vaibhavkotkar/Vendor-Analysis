@@ -18,8 +18,30 @@ import {
   Table2,
   BookOpen,
 } from 'lucide-react';
-import type { GlobalFilters, NavTab, ThemeMode } from '../types/analytics';
-import { DATA, formatCr, hasActiveFilters } from '../data/dataService';
+import {
+  DEFAULT_FILTERS,
+  type GlobalFilters,
+  type MonthFilter,
+  type NavTab,
+  type QuarterFilter,
+  type ThemeMode,
+} from '../types/analytics';
+import { DATA, formatCr, hasActiveFilters, monthToQuarter } from '../data/dataService';
+
+const MONTH_OPTIONS: { value: MonthFilter; label: string }[] = [
+  { value: '01', label: 'Jan (Q1)' },
+  { value: '02', label: 'Feb (Q1)' },
+  { value: '03', label: 'Mar (Q1)' },
+  { value: '04', label: 'Apr (Q2)' },
+  { value: '05', label: 'May (Q2)' },
+  { value: '06', label: 'Jun (Q2 Monsoon)' },
+  { value: '07', label: 'Jul (Q3 Monsoon)' },
+  { value: '08', label: 'Aug (Q3 Monsoon)' },
+  { value: '09', label: 'Sep (Q3 Monsoon)' },
+  { value: '10', label: 'Oct (Q4)' },
+  { value: '11', label: 'Nov (Q4)' },
+  { value: '12', label: 'Dec (Q4)' },
+];
 
 interface ShellLayoutProps {
   theme: ThemeMode;
@@ -177,6 +199,104 @@ export const ShellLayout: React.FC<ShellLayoutProps> = ({
             </select>
 
             <select
+              aria-label="Filter by Quarter"
+              value={filters.quarter}
+              onChange={(e) => {
+                const q = e.target.value as QuarterFilter;
+                setFilters((f) => ({
+                  ...f,
+                  quarter: q,
+                  month: q !== 'ALL' && f.month !== 'ALL' && monthToQuarter(f.month) !== q ? 'ALL' : f.month,
+                }));
+              }}
+              className="text-xs font-medium rounded-lg px-2.5 py-1.5 border outline-none cursor-pointer"
+              style={{
+                backgroundColor: theme === 'white' ? '#f8fafc' : '#131d31',
+                color: 'var(--topbar-text)',
+                borderColor: 'var(--border-strong)',
+              }}
+            >
+              <option value="ALL">All Quarters</option>
+              <option value="Q1">Q1 (Jan–Mar)</option>
+              <option value="Q2">Q2 (Apr–Jun)</option>
+              <option value="Q3">Q3 (Jul–Sep)</option>
+              <option value="Q4">Q4 (Oct–Dec)</option>
+            </select>
+
+            <select
+              aria-label="Filter by Month"
+              value={filters.month}
+              onChange={(e) => {
+                const m = e.target.value as MonthFilter;
+                setFilters((f) => ({
+                  ...f,
+                  month: m,
+                  quarter: m !== 'ALL' && f.quarter !== 'ALL' && monthToQuarter(m) !== f.quarter ? 'ALL' : f.quarter,
+                }));
+              }}
+              className="text-xs font-medium rounded-lg px-2.5 py-1.5 border outline-none cursor-pointer"
+              style={{
+                backgroundColor: theme === 'white' ? '#f8fafc' : '#131d31',
+                color: 'var(--topbar-text)',
+                borderColor: 'var(--border-strong)',
+              }}
+            >
+              <option value="ALL">All Months</option>
+              {MONTH_OPTIONS.map((m) => (
+                <option key={m.value} value={m.value}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
+
+            <div
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 border text-xs"
+              style={{
+                backgroundColor: theme === 'white' ? '#f8fafc' : '#131d31',
+                color: 'var(--topbar-text)',
+                borderColor: 'var(--border-strong)',
+              }}
+              title="Custom Date Range Filter (2024-01-01 to 2026-12-31)"
+            >
+              <span className="text-[11px] font-semibold opacity-70">Date:</span>
+              <input
+                type="date"
+                aria-label="From Date"
+                min="2024-01-01"
+                max={filters.dateTo || '2026-12-31'}
+                value={filters.dateFrom}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setFilters((f) => ({
+                    ...f,
+                    dateFrom: val,
+                    year: val && f.year !== 'ALL' && val.slice(0, 4) !== f.year ? 'ALL' : f.year,
+                  }));
+                }}
+                className="bg-transparent text-xs font-mono-num outline-none cursor-pointer w-[112px]"
+                style={{ colorScheme: theme === 'white' ? 'light' : 'dark' }}
+              />
+              <span className="opacity-50">–</span>
+              <input
+                type="date"
+                aria-label="To Date"
+                min={filters.dateFrom || '2024-01-01'}
+                max="2026-12-31"
+                value={filters.dateTo}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setFilters((f) => ({
+                    ...f,
+                    dateTo: val,
+                    year: val && f.year !== 'ALL' && val.slice(0, 4) !== f.year ? 'ALL' : f.year,
+                  }));
+                }}
+                className="bg-transparent text-xs font-mono-num outline-none cursor-pointer w-[112px]"
+                style={{ colorScheme: theme === 'white' ? 'light' : 'dark' }}
+              />
+            </div>
+
+            <select
               aria-label="Filter by Region"
               value={filters.region}
               onChange={(e) => setFilters((f) => ({ ...f, region: e.target.value }))}
@@ -235,7 +355,7 @@ export const ShellLayout: React.FC<ShellLayoutProps> = ({
 
             {hasActiveFilters(filters) && (
               <button
-                onClick={() => setFilters({ year: 'ALL', region: 'ALL', category: 'ALL', tier: 'ALL' })}
+                onClick={() => setFilters(DEFAULT_FILTERS)}
                 className="inline-flex items-center gap-1 text-xs px-2.5 py-1.5 rounded-lg bg-amber-500/15 text-amber-400 hover:bg-amber-500/25 font-medium cursor-pointer"
               >
                 <RotateCcw className="h-3 w-3" /> Reset
