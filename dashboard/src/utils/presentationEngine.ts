@@ -1,6 +1,6 @@
 import { DATA, formatCr, computeFilteredSnapshot } from '../data/dataService';
 import { answerDataQuestion } from './aiQueryEngine';
-import type { GlobalFilters, NavTab } from '../types/analytics';
+import { DEFAULT_FILTERS, type GlobalFilters, type NavTab } from '../types/analytics';
 
 export interface PresentationScene {
   id: string;
@@ -19,24 +19,33 @@ export interface VideoPresentation {
   scenes: PresentationScene[];
 }
 
-const ALL_FILTERS: GlobalFilters = {
-  year: 'ALL',
-  region: 'ALL',
-  category: 'ALL',
-  tier: 'ALL',
-};
+const ALL_FILTERS: GlobalFilters = DEFAULT_FILTERS;
 
-function detectFiltersFromQuery(q: string): {
-  year: GlobalFilters['year'];
-  region: string;
-  category: string;
-  tier: string;
-} {
+function detectFiltersFromQuery(q: string): GlobalFilters {
   const ql = q.toLowerCase();
   let year: GlobalFilters['year'] = 'ALL';
   if (ql.includes('2024')) year = '2024';
   else if (ql.includes('2025')) year = '2025';
   else if (ql.includes('2026')) year = '2026';
+
+  let quarter: GlobalFilters['quarter'] = 'ALL';
+  if (/\bq1\b/.test(ql)) quarter = 'Q1';
+  else if (/\bq2\b/.test(ql)) quarter = 'Q2';
+  else if (/\bq3\b/.test(ql)) quarter = 'Q3';
+  else if (/\bq4\b/.test(ql)) quarter = 'Q4';
+
+  const MONTH_KW: [RegExp, GlobalFilters['month']][] = [
+    [/\bjan(uary)?\b/, '01'], [/\bfeb(ruary)?\b/, '02'], [/\bmar(ch)?\b/, '03'], [/\bapr(il)?\b/, '04'],
+    [/\bmay\b/, '05'], [/\bjun(e)?\b/, '06'], [/\bjul(y)?\b/, '07'], [/\baug(ust)?\b/, '08'],
+    [/\bsep(tember)?\b/, '09'], [/\boct(ober)?\b/, '10'], [/\bnov(ember)?\b/, '11'], [/\bdec(ember)?\b/, '12'],
+  ];
+  let month: GlobalFilters['month'] = 'ALL';
+  for (const [re, m] of MONTH_KW) {
+    if (re.test(ql)) {
+      month = m;
+      break;
+    }
+  }
 
   let region = 'ALL';
   for (const r of DATA.regions) {
@@ -61,7 +70,7 @@ function detectFiltersFromQuery(q: string): {
   else if (ql.includes('tier-3') || ql.includes('tier 3')) tier = 'Tier-3 Standard';
   else if (ql.includes('tier-4') || ql.includes('tier 4')) tier = 'Tier-4 Ad-hoc';
 
-  return { year, region, category, tier };
+  return { ...DEFAULT_FILTERS, year, quarter, month, region, category, tier };
 }
 
 export function buildVideoPresentation(rawQuestion: string): VideoPresentation {
@@ -77,7 +86,7 @@ export function buildVideoPresentation(rawQuestion: string): VideoPresentation {
   if (pMatch) {
     const prj = DATA.projects.find((p) => p.id.toLowerCase() === pMatch[0].toLowerCase());
     if (prj) {
-      const regFilter: GlobalFilters = { year: 'ALL', region: prj.region, category: 'ALL', tier: 'ALL' };
+      const regFilter: GlobalFilters = { ...DEFAULT_FILTERS, region: prj.region };
       const regSnap = computeFilteredSnapshot(regFilter);
       return {
         question: q,
@@ -133,7 +142,7 @@ export function buildVideoPresentation(rawQuestion: string): VideoPresentation {
   if (vMatch) {
     const vnd = DATA.vendors.find((v) => v.id.toLowerCase() === vMatch[0].toLowerCase());
     if (vnd) {
-      const vFilter: GlobalFilters = { year: 'ALL', region: vnd.region, category: vnd.category, tier: vnd.tier };
+      const vFilter: GlobalFilters = { ...DEFAULT_FILTERS, region: vnd.region, category: vnd.category, tier: vnd.tier };
       const vSnap = computeFilteredSnapshot(vFilter);
       return {
         question: q,
@@ -188,8 +197,8 @@ export function buildVideoPresentation(rawQuestion: string): VideoPresentation {
 
   // Monsoon / Delay story
   if (ql.includes('monsoon') || ql.includes('rain') || ql.includes('delay') || ql.includes('weather')) {
-    const aggFilter: GlobalFilters = { year: 'ALL', region: 'ALL', category: 'Aggregates, Sand & Bricks', tier: 'ALL' };
-    const cemFilter: GlobalFilters = { year: '2026', region: 'ALL', category: 'Cement & Ready-Mix Concrete', tier: 'ALL' };
+    const aggFilter: GlobalFilters = { ...DEFAULT_FILTERS, category: 'Aggregates, Sand & Bricks' };
+    const cemFilter: GlobalFilters = { ...DEFAULT_FILTERS, year: '2026', category: 'Cement & Ready-Mix Concrete' };
     const aggSnap = computeFilteredSnapshot(aggFilter);
     const cemSnap = computeFilteredSnapshot(cemFilter);
     const mc = DATA.monsoonComparison;
@@ -260,8 +269,8 @@ export function buildVideoPresentation(rawQuestion: string): VideoPresentation {
 
   // PPV / Spend / Emergency / Tier story
   if (ql.includes('ppv') || ql.includes('variance') || ql.includes('leakage') || ql.includes('emergency') || ql.includes('maverick') || ql.includes('tier') || ql.includes('saving')) {
-    const t4Filter: GlobalFilters = { year: detected.year, region: detected.region, category: detected.category, tier: 'Tier-4 Ad-hoc' };
-    const t1Filter: GlobalFilters = { year: detected.year, region: detected.region, category: detected.category, tier: 'Tier-1 Strategic' };
+    const t4Filter: GlobalFilters = { ...detected, tier: 'Tier-4 Ad-hoc' };
+    const t1Filter: GlobalFilters = { ...detected, tier: 'Tier-1 Strategic' };
     const t4Snap = computeFilteredSnapshot(t4Filter);
     const t1Snap = computeFilteredSnapshot(t1Filter);
 
@@ -331,7 +340,7 @@ export function buildVideoPresentation(rawQuestion: string): VideoPresentation {
 
   // MSME / Finance / AP / Retention story
   if (ql.includes('msme') || ql.includes('retention') || ql.includes('payable') || ql.includes('invoice') || ql.includes('ageing') || ql.includes('discrepancy') || ql.includes('dpo')) {
-    const f2026: GlobalFilters = { year: '2026', region: detected.region, category: detected.category, tier: detected.tier };
+    const f2026: GlobalFilters = { ...detected, year: '2026' };
     const snap26 = computeFilteredSnapshot(f2026);
     const di = DATA.discrepancyImpact;
 

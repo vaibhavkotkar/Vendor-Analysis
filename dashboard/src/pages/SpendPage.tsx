@@ -21,6 +21,7 @@ import {
   getFilteredApprovalLevels,
   getFilteredVendors,
   hasActiveFilters,
+  matchesDateStr,
 } from '../data/dataService';
 import type { GlobalFilters } from '../types/analytics';
 
@@ -41,8 +42,8 @@ export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
     (filteredVendors.slice(0, top20Cnt).reduce((s, v) => s + v.spendCr, 0) / sliceVendorTotal) * 1000,
   ) / 10;
 
-  const matchEx = (row: { year: string; region: string; category: string; vendorTier: string }) => {
-    if (filters.year !== 'ALL' && row.year !== filters.year) return false;
+  const matchEx = (row: { date: string; year: string; region: string; category: string; vendorTier: string }) => {
+    if (!matchesDateStr(row.date, filters)) return false;
     if (filters.region !== 'ALL' && row.region !== filters.region) return false;
     if (filters.category !== 'ALL' && row.category !== filters.category) return false;
     if (filters.tier !== 'ALL' && row.vendorTier !== filters.tier) return false;

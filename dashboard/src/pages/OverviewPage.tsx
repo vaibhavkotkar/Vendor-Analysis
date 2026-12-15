@@ -23,7 +23,14 @@ import {
   Lock,
   ShoppingCart,
 } from 'lucide-react';
-import { DATA, formatCr, getFilteredMonthly, computeFilteredSnapshot, hasActiveFilters } from '../data/dataService';
+import {
+  DATA,
+  formatCr,
+  formatFilterSummaryParts,
+  getFilteredMonthly,
+  computeFilteredSnapshot,
+  hasActiveFilters,
+} from '../data/dataService';
 import type { GlobalFilters, NavTab } from '../types/analytics';
 import { KpiCard } from '../components/KpiCard';
 
@@ -45,12 +52,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ filters, onNavigate 
   const snap = computeFilteredSnapshot(filters);
   const isFiltered = hasActiveFilters(filters);
 
-  const activeScopeParts = [
-    filters.year !== 'ALL' ? `Year: ${filters.year}` : null,
-    filters.region !== 'ALL' ? `Region: ${filters.region}` : null,
-    filters.category !== 'ALL' ? `Category: ${filters.category}` : null,
-    filters.tier !== 'ALL' ? `Tier: ${filters.tier}` : null,
-  ].filter(Boolean) as string[];
+  const activeScopeParts = formatFilterSummaryParts(filters);
 
   const heroCards = [
     {

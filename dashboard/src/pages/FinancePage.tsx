@@ -17,6 +17,7 @@ import {
   computeFilteredSnapshot,
   getFilteredAgeingBuckets,
   getFilteredDiscrepancyReasons,
+  matchesDateStr,
 } from '../data/dataService';
 import type { GlobalFilters } from '../types/analytics';
 
@@ -29,7 +30,7 @@ export const FinancePage: React.FC<FinancePageProps> = ({ filters }) => {
   const openBuckets = getFilteredAgeingBuckets(filters);
   const discrepancyReasons = getFilteredDiscrepancyReasons(filters);
   const filteredExceptions = DATA.exceptions.invoiceExceptions.filter((inv) => {
-    if (filters.year !== 'ALL' && inv.year !== filters.year) return false;
+    if (!matchesDateStr(inv.invoiceDate, filters)) return false;
     if (filters.region !== 'ALL' && inv.region !== filters.region) return false;
     if (filters.category !== 'ALL' && inv.category !== filters.category) return false;
     if (filters.tier !== 'ALL' && inv.vendorTier !== filters.tier) return false;

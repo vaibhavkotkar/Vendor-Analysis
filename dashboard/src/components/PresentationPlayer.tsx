@@ -265,6 +265,11 @@ export const PresentationPlayer: React.FC<PresentationPlayerProps> = ({
   const filterChips = [
     { k: 'Page', v: currentScene.tab.toUpperCase() },
     { k: 'Year', v: currentScene.filters.year === 'ALL' ? 'All' : currentScene.filters.year },
+    ...(currentScene.filters.quarter !== 'ALL' ? [{ k: 'Qtr', v: currentScene.filters.quarter }] : []),
+    ...(currentScene.filters.month !== 'ALL' ? [{ k: 'Mo', v: currentScene.filters.month }] : []),
+    ...(currentScene.filters.dateFrom || currentScene.filters.dateTo
+      ? [{ k: 'Dates', v: `${currentScene.filters.dateFrom || '2024-01-01'}..${currentScene.filters.dateTo || '2026-12-31'}` }]
+      : []),
     ...(currentScene.filters.region !== 'ALL' ? [{ k: 'Region', v: currentScene.filters.region }] : []),
     ...(currentScene.filters.category !== 'ALL' ? [{ k: 'Category', v: currentScene.filters.category }] : []),
     ...(currentScene.filters.tier !== 'ALL' ? [{ k: 'Tier', v: currentScene.filters.tier }] : []),

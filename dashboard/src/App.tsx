@@ -1,9 +1,9 @@
 import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { ShellLayout } from './components/ShellLayout';
 import { OverviewPage } from './pages/OverviewPage';
-import { ensureDetailDataLoaded, subscribeDetailReady } from './data/dataService';
+import { ensureDateDataLoaded, ensureDetailDataLoaded, hasDateRange, subscribeDetailReady } from './data/dataService';
 import type { VideoPresentation } from './utils/presentationEngine';
-import type { GlobalFilters, NavTab, ThemeMode } from './types/analytics';
+import { DEFAULT_FILTERS, type GlobalFilters, type NavTab, type ThemeMode } from './types/analytics';
 
 const SpendPage = lazy(() => import('./pages/SpendPage').then((m) => ({ default: m.SpendPage })));
 const VendorsPage = lazy(() => import('./pages/VendorsPage').then((m) => ({ default: m.VendorsPage })));
@@ -33,12 +33,7 @@ const PageLoader = () => (
 export function App() {
   const [theme, setTheme] = useState<ThemeMode>('mix');
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
-  const [filters, setFilters] = useState<GlobalFilters>({
-    year: 'ALL',
-    region: 'ALL',
-    category: 'ALL',
-    tier: 'ALL',
-  });
+  const [filters, setFilters] = useState<GlobalFilters>(DEFAULT_FILTERS);
   const [, setDataTick] = useState(0);
 
   const [assistantOpen, setAssistantOpen] = useState(false);
@@ -57,6 +52,12 @@ export function App() {
     ensureDetailDataLoaded();
     return unsub;
   }, []);
+
+  useEffect(() => {
+    if (hasDateRange(filters)) {
+      ensureDateDataLoaded();
+    }
+  }, [filters.dateFrom, filters.dateTo]);
 
   const openVoiceAgent = () => {
     setAssistantMode('voice');
