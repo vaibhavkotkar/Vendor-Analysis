@@ -194,12 +194,16 @@ const defectCubeMap = new Map();
 const discCubeMap = new Map();
 const auditCubeMap = new Map();
 const approvalCubeMap = new Map();
+const dayPoRaw = [];
+const dayInvRaw = [];
+const dayAudRaw = [];
 
-function getCubeCell(year, region, category, tier) {
-  const key = `${year}|${region}|${category}|${tier}`;
+function getCubeCell(ym, region, category, tier) {
+  const key = `${ym}|${region}|${category}|${tier}`;
   if (!cubeMap.has(key)) {
     cubeMap.set(key, {
-      y: year,
+      ym,
+      y: ym.slice(0, 4),
       r: region,
       c: category,
       t: tier,
@@ -613,7 +617,7 @@ for (const p of posRaw) {
   }
 
   poCategoryMap.set(p.PO_ID, p.Category);
-  const cell = getCubeCell(year, region, p.Category, tier);
+  const cell = getCubeCell(ym, region, p.Category, tier);
   cell.po++;
   cell.sp += tot;
   cell.ppv += pv;
@@ -660,23 +664,43 @@ for (const p of posRaw) {
 
   // Defect sub-cube
   if (p.Defect_Reason && p.Defect_Reason !== 'None') {
-    const dfKey = `${year}|${region}|${p.Category}|${tier}|${p.Defect_Reason}`;
+    const dfKey = `${ym}|${region}|${p.Category}|${tier}|${p.Defect_Reason}`;
     const dfCell = getOrInit(defectCubeMap, dfKey, () => ({
-      y: year, r: region, c: p.Category, t: tier, k: p.Defect_Reason, cnt: 0, qty: 0,
+      ym, r: region, c: p.Category, t: tier, k: p.Defect_Reason, cnt: 0, qty: 0,
     }));
     dfCell.cnt++;
     dfCell.qty += rq;
   }
 
   // Approval sub-cube
-  const apKey = `${year}|${region}|${p.Category}|${tier}|${aLvl}`;
+  const apKey = `${ym}|${region}|${p.Category}|${tier}|${aLvl}`;
   const apC = getOrInit(approvalCubeMap, apKey, () => ({
-    y: year, r: region, c: p.Category, t: tier, k: aLvl, cnt: 0, sp: 0, ppv: 0, em: 0,
+    ym, r: region, c: p.Category, t: tier, k: aLvl, cnt: 0, sp: 0, ppv: 0, em: 0,
   }));
   apC.cnt++;
   apC.sp += tot;
   apC.ppv += pv;
   if (isEmerg) apC.em++;
+
+  const otfCode = p.OTIF_Flag === 'Yes' ? 1 : p.OTIF_Flag === 'No' ? 0 : -1;
+  const qScored = (p.PO_Status === 'Closed - Fulfilled' || p.PO_Status === 'Partially Fulfilled') && !isNaN(qs);
+  dayPoRaw.push({
+    date: p.PO_Date,
+    r: region,
+    c: p.Category,
+    t: tier,
+    sp: Math.round(tot),
+    ppv: Math.round(pv),
+    comp: pv <= 0 ? 1 : 0,
+    em: isEmerg ? 1 : 0,
+    ot: otfCode,
+    dl: !isNaN(dd) && dd > 0 ? r1(dd) : 0,
+    delQ: r2(dq),
+    rejQ: r2(rq),
+    q: qScored ? r1(qs) : -1,
+    def: p.Defect_Reason && p.Defect_Reason !== 'None' ? p.Defect_Reason : null,
+    app: aLvl,
+  });
 
   // Top exceptions
   if (pv > 200000) {
@@ -828,7 +852,7 @@ for (const inv of invoicesRaw) {
   const invYear = inv.Invoice_Date.slice(0, 4);
   const invCat = poCategoryMap.get(inv.PO_ID) || v?.category || 'Civil & Earthwork Subcontractor';
   const invTier = v?.tier || 'Tier-3 Standard';
-  const invCell = getCubeCell(invYear, region, invCat, invTier);
+  const invCell = getCubeCell(ym, region, invCat, invTier);
   invCell.inv++;
   invCell.invG += gross;
   invCell.invB += base;
@@ -856,9 +880,9 @@ for (const inv of invoicesRaw) {
   agObj.outstandingINR += out;
   if (isMsme) agObj.msmeOutstandingINR += out;
 
-  const agKey = `${invYear}|${region}|${invCat}|${invTier}|${bucket}`;
+  const agKey = `${ym}|${region}|${invCat}|${invTier}|${bucket}`;
   const agC = getOrInit(ageingCubeMap, agKey, () => ({
-    y: invYear, r: region, c: invCat, t: invTier, k: bucket, cnt: 0, out: 0, msOut: 0,
+    ym, r: region, c: invCat, t: invTier, k: bucket, cnt: 0, out: 0, msOut: 0,
   }));
   agC.cnt++;
   agC.out += out;
@@ -870,13 +894,32 @@ for (const inv of invoicesRaw) {
     drObj.grossINR += gross;
     drObj.outstandingINR += out;
 
-    const drKey = `${invYear}|${region}|${invCat}|${invTier}|${inv.Discrepancy_Reason}`;
+    const drKey = `${ym}|${region}|${invCat}|${invTier}|${inv.Discrepancy_Reason}`;
     const drC = getOrInit(discCubeMap, drKey, () => ({
-      y: invYear, r: region, c: invCat, t: invTier, k: inv.Discrepancy_Reason, cnt: 0, out: 0,
+      ym, r: region, c: invCat, t: invTier, k: inv.Discrepancy_Reason, cnt: 0, out: 0,
     }));
     drC.cnt++;
     drC.out += out;
   }
+
+  dayInvRaw.push({
+    date: inv.Invoice_Date,
+    r: region,
+    c: invCat,
+    t: invTier,
+    gross: Math.round(gross),
+    base: Math.round(base),
+    paid: Math.round(paid),
+    out: Math.round(out),
+    ovd: overdueDays > 0 ? 1 : 0,
+    ret: Math.round(ret),
+    tds: Math.round(tds),
+    disc: isDisc ? 1 : 0,
+    dtp: !isNaN(dtp) ? Math.round(dtp) : -1,
+    msme: isMsme ? 1 : 0,
+    ag: bucket,
+    discReason: isDisc && inv.Discrepancy_Reason && inv.Discrepancy_Reason !== 'None' ? inv.Discrepancy_Reason : null,
+  });
 
   if ((isDisc || (isMsme && overdueDays > 15)) && out > 0) {
     invoiceExceptions.push({
@@ -954,22 +997,32 @@ for (const a of auditsRaw) {
     mObj.incidents += inc;
   }
 
-  const audYear = a.Audit_Date.slice(0, 4);
   const audReg = v?.region || 'West';
   const audCat = v?.category || 'Civil & Earthwork Subcontractor';
   const audTier = v?.tier || 'Tier-3 Standard';
-  const audCell = getCubeCell(audYear, audReg, audCat, audTier);
+  const audCell = getCubeCell(ym, audReg, audCat, audTier);
   audCell.aud++;
   if (a.Audit_Outcome === 'Pass - Preferred') audCell.audP++;
   audCell.audS += oScore;
   audCell.inc += inc;
 
-  const auKey = `${audYear}|${audReg}|${audCat}|${audTier}|${a.Audit_Outcome}`;
+  const auKey = `${ym}|${audReg}|${audCat}|${audTier}|${a.Audit_Outcome}`;
   const auC = getOrInit(auditCubeMap, auKey, () => ({
-    y: audYear, r: audReg, c: audCat, t: audTier, k: a.Audit_Outcome, cnt: 0, inc: 0,
+    ym, r: audReg, c: audCat, t: audTier, k: a.Audit_Outcome, cnt: 0, inc: 0,
   }));
   auC.cnt++;
   auC.inc += inc;
+
+  dayAudRaw.push({
+    date: a.Audit_Date,
+    r: audReg,
+    c: audCat,
+    t: audTier,
+    pass: a.Audit_Outcome === 'Pass - Preferred' ? 1 : 0,
+    score: r1(oScore),
+    inc,
+    outcome: a.Audit_Outcome,
+  });
 
   if (oScore < 60 || inc >= 2) {
     highRiskAudits.push({
@@ -1359,19 +1412,19 @@ const summary = {
     m.ym, m.y, m.r, m.c, m.t, toCr(m.sp), toCr(m.emSp), m.otY, m.otD,
   ]),
   ageingCube: Array.from(ageingCubeMap.values()).map((a) => [
-    a.y, a.r, a.c, a.t, a.k, a.cnt, toCr(a.out), toCr(a.msOut),
+    a.ym, a.r, a.c, a.t, a.k, a.cnt, toCr(a.out), toCr(a.msOut),
   ]),
   defectCube: Array.from(defectCubeMap.values()).map((d) => [
-    d.y, d.r, d.c, d.t, d.k, d.cnt, Math.round(d.qty),
+    d.ym, d.r, d.c, d.t, d.k, d.cnt, Math.round(d.qty),
   ]),
   discCube: Array.from(discCubeMap.values()).map((d) => [
-    d.y, d.r, d.c, d.t, d.k, d.cnt, toCr(d.out),
+    d.ym, d.r, d.c, d.t, d.k, d.cnt, toCr(d.out),
   ]),
   auditCube: Array.from(auditCubeMap.values()).map((a) => [
-    a.y, a.r, a.c, a.t, a.k, a.cnt, a.inc,
+    a.ym, a.r, a.c, a.t, a.k, a.cnt, a.inc,
   ]),
   approvalCube: Array.from(approvalCubeMap.values()).map((a) => [
-    a.y, a.r, a.c, a.t, a.k, a.cnt, toCr(a.sp), toCr(a.ppv), a.em,
+    a.ym, a.r, a.c, a.t, a.k, a.cnt, toCr(a.sp), toCr(a.ppv), a.em,
   ]),
   exceptions: {
     highPpvPOs: highPpvPOs.sort((a, b) => b.ppvINR - a.ppvINR).slice(0, 200),
@@ -1421,29 +1474,39 @@ const idx = (arr, val) => arr.indexOf(val);
 
 const detailData = {
   dims,
-  cube: summary.cube,
+  cubeRows: summary.cube.map((c) => [
+    idx(dims.months, c.ym), idx(dims.regions, c.r), idx(dims.categories, c.c), idx(dims.tiers, c.t),
+    c.po, c.sp, c.ppv, c.comp, c.em, c.emSp, c.otY, c.otD,
+    r1(c.dlS), c.dlC, r2(c.delQ), r2(c.rejQ), r1(c.qS), c.qC,
+    c.mPo, c.mDel, r1(c.mDlS), c.mDlC, c.mOtY, c.mOtD,
+    c.nmPo, c.nmDel, r1(c.nmDlS), c.nmDlC, c.nmOtY, c.nmOtD,
+    c.inv, c.invG, c.invB, c.paid, c.out, c.ovd, c.ret, c.tds, c.disc,
+    c.dDayS, c.dDayC, c.cDayS, c.cDayC, c.dpoS, c.dpoW,
+    c.msT, c.msO, c.msOvdCnt, c.msOvdINR,
+    c.aud, c.audP, r1(c.audS), c.inc,
+  ]),
   monthlyCube: summary.monthlyCube.map((m) => [
     idx(dims.months, m[0]), idx(dims.years, m[1]), idx(dims.regions, m[2]), idx(dims.categories, m[3]), idx(dims.tiers, m[4]),
     m[5], m[6], m[7], m[8],
   ]),
   ageingCube: summary.ageingCube.map((a) => [
-    idx(dims.years, a[0]), idx(dims.regions, a[1]), idx(dims.categories, a[2]), idx(dims.tiers, a[3]), idx(dims.ageing, a[4]),
+    idx(dims.months, a[0]), idx(dims.regions, a[1]), idx(dims.categories, a[2]), idx(dims.tiers, a[3]), idx(dims.ageing, a[4]),
     a[5], a[6], a[7],
   ]),
   defectCube: summary.defectCube.map((d) => [
-    idx(dims.years, d[0]), idx(dims.regions, d[1]), idx(dims.categories, d[2]), idx(dims.tiers, d[3]), idx(dims.defects, d[4]),
+    idx(dims.months, d[0]), idx(dims.regions, d[1]), idx(dims.categories, d[2]), idx(dims.tiers, d[3]), idx(dims.defects, d[4]),
     d[5], d[6],
   ]),
   discCube: summary.discCube.map((d) => [
-    idx(dims.years, d[0]), idx(dims.regions, d[1]), idx(dims.categories, d[2]), idx(dims.tiers, d[3]), idx(dims.disc, d[4]),
+    idx(dims.months, d[0]), idx(dims.regions, d[1]), idx(dims.categories, d[2]), idx(dims.tiers, d[3]), idx(dims.disc, d[4]),
     d[5], d[6],
   ]),
   auditCube: summary.auditCube.map((a) => [
-    idx(dims.years, a[0]), idx(dims.regions, a[1]), idx(dims.categories, a[2]), idx(dims.tiers, a[3]), idx(dims.audits, a[4]),
+    idx(dims.months, a[0]), idx(dims.regions, a[1]), idx(dims.categories, a[2]), idx(dims.tiers, a[3]), idx(dims.audits, a[4]),
     a[5], a[6],
   ]),
   approvalCube: summary.approvalCube.map((a) => [
-    idx(dims.years, a[0]), idx(dims.regions, a[1]), idx(dims.categories, a[2]), idx(dims.tiers, a[3]), idx(dims.approvals, a[4]),
+    idx(dims.months, a[0]), idx(dims.regions, a[1]), idx(dims.categories, a[2]), idx(dims.tiers, a[3]), idx(dims.approvals, a[4]),
     a[5], a[6], a[7], a[8],
   ]),
   exceptions: summary.exceptions,
@@ -1452,14 +1515,43 @@ const detailData = {
   materials: materialsList,
 };
 
+const allDates = uniq([
+  ...dayPoRaw.map((d) => d.date),
+  ...dayInvRaw.map((d) => d.date),
+  ...dayAudRaw.map((d) => d.date),
+]).sort();
+
+const dateData = {
+  dates: allDates,
+  dayPo: dayPoRaw.map((p) => [
+    idx(allDates, p.date), idx(dims.regions, p.r), idx(dims.categories, p.c), idx(dims.tiers, p.t),
+    p.sp, p.ppv, p.comp, p.em, p.ot, p.dl, p.delQ, p.rejQ, p.q,
+    p.def ? idx(dims.defects, p.def) : -1,
+    idx(dims.approvals, p.app),
+  ]),
+  dayInv: dayInvRaw.map((i) => [
+    idx(allDates, i.date), idx(dims.regions, i.r), idx(dims.categories, i.c), idx(dims.tiers, i.t),
+    i.gross, i.base, i.paid, i.out, i.ovd, i.ret, i.tds, i.disc, i.dtp, i.msme,
+    idx(dims.ageing, i.ag),
+    i.discReason ? idx(dims.disc, i.discReason) : -1,
+  ]),
+  dayAud: dayAudRaw.map((a) => [
+    idx(allDates, a.date), idx(dims.regions, a.r), idx(dims.categories, a.c), idx(dims.tiers, a.t),
+    a.pass, a.score, a.inc, idx(dims.audits, a.outcome),
+  ]),
+};
+
 fs.writeFileSync(path.join(OUT_DIR, 'coreData.json'), JSON.stringify(coreData));
 fs.writeFileSync(path.join(OUT_DIR, 'detailData.json'), JSON.stringify(detailData));
+fs.writeFileSync(path.join(OUT_DIR, 'dateData.json'), JSON.stringify(dateData));
 if (fs.existsSync(path.join(OUT_DIR, 'analyticsData.json'))) {
   fs.unlinkSync(path.join(OUT_DIR, 'analyticsData.json'));
 }
-console.log('Generated split coreData.json + detailData.json successfully!', {
+console.log('Generated split coreData.json + detailData.json + dateData.json successfully!', {
   coreKB: Math.round(fs.statSync(path.join(OUT_DIR, 'coreData.json')).size / 1024),
   detailKB: Math.round(fs.statSync(path.join(OUT_DIR, 'detailData.json')).size / 1024),
+  dateKB: Math.round(fs.statSync(path.join(OUT_DIR, 'dateData.json')).size / 1024),
+  dates: allDates.length,
   vendors: vendorsList.length,
   projects: projectsList.length,
   materials: materialsList.length,
