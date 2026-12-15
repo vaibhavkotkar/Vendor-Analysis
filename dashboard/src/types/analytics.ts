@@ -7,7 +7,8 @@ export type NavTab =
   | 'finance'
   | 'risk'
   | 'analytics'
-  | 'brd';
+  | 'brd'
+  | 'data';
 
 export interface GlobalFilters {
   year: 'ALL' | '2024' | '2025' | '2026';
