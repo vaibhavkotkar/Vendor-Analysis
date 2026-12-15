@@ -11,12 +11,30 @@ export type NavTab =
   | 'brd-brief'
   | 'data';
 
+export type QuarterFilter = 'ALL' | 'Q1' | 'Q2' | 'Q3' | 'Q4';
+export type MonthFilter = 'ALL' | '01' | '02' | '03' | '04' | '05' | '06' | '07' | '08' | '09' | '10' | '11' | '12';
+
 export interface GlobalFilters {
   year: 'ALL' | '2024' | '2025' | '2026';
+  quarter: QuarterFilter;
+  month: MonthFilter;
+  dateFrom: string;
+  dateTo: string;
   region: string;
   category: string;
   tier: string;
 }
+
+export const DEFAULT_FILTERS: GlobalFilters = {
+  year: 'ALL',
+  quarter: 'ALL',
+  month: 'ALL',
+  dateFrom: '',
+  dateTo: '',
+  region: 'ALL',
+  category: 'ALL',
+  tier: 'ALL',
+};
 
 export interface KpiItem {
   id: number;
@@ -260,7 +278,7 @@ export interface AnalyticsDataset {
     audits: string[];
     approvals: string[];
   };
-  cube: CubeCell[];
+  cubeRows: number[][];
   monthlyCube: [number, number, number, number, number, number, number, number, number][];
   ageingCube: [number, number, number, number, number, number, number, number][];
   defectCube: [number, number, number, number, number, number, number][];
