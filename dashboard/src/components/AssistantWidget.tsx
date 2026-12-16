@@ -57,6 +57,7 @@ interface AssistantWidgetProps {
   mode: 'chat' | 'voice';
   setMode: (mode: 'chat' | 'voice') => void;
   filters: GlobalFilters;
+  isMobileView?: boolean;
   onNavigate: (tab: NavTab) => void;
   onStartPresentation: (pres: VideoPresentation, voiceURI?: string) => void;
 }
@@ -101,6 +102,7 @@ export const AssistantWidget: React.FC<AssistantWidgetProps> = ({
   mode,
   setMode,
   filters,
+  isMobileView = false,
   onNavigate,
   onStartPresentation,
 }) => {
@@ -432,11 +434,15 @@ export const AssistantWidget: React.FC<AssistantWidgetProps> = ({
   };
 
   return (
-    <div className="fixed bottom-5 right-5 z-50 flex flex-col items-end gap-3">
+    <div className={`fixed z-50 flex flex-col items-end gap-3 ${isMobileView ? 'bottom-16 right-3' : 'bottom-5 right-5'}`}>
       {/* Expanded Popup Panel */}
       {isOpen && (
         <div
-          className="w-[calc(100vw-2.2rem)] sm:w-[440px] h-[620px] max-h-[85vh] rounded-3xl shadow-2xl border flex flex-col overflow-hidden backdrop-blur-xl"
+          className={`${
+            isMobileView
+              ? 'w-[calc(100vw-1.5rem)] max-w-[395px] h-[520px] max-h-[72vh]'
+              : 'w-[calc(100vw-2.2rem)] sm:w-[440px] h-[620px] max-h-[85vh]'
+          } rounded-3xl shadow-2xl border flex flex-col overflow-hidden backdrop-blur-xl`}
           style={{
             backgroundColor: 'var(--bg-card)',
             borderColor: 'var(--border-strong)',

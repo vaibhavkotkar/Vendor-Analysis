@@ -3,7 +3,7 @@ import { ShellLayout } from './components/ShellLayout';
 import { OverviewPage } from './pages/OverviewPage';
 import { ensureDateDataLoaded, ensureDetailDataLoaded, hasDateRange, subscribeDetailReady } from './data/dataService';
 import type { VideoPresentation } from './utils/presentationEngine';
-import { DEFAULT_FILTERS, type GlobalFilters, type NavTab, type ThemeMode } from './types/analytics';
+import { DEFAULT_FILTERS, type GlobalFilters, type NavTab, type ThemeMode, type ViewMode } from './types/analytics';
 
 const SpendPage = lazy(() => import('./pages/SpendPage').then((m) => ({ default: m.SpendPage })));
 const VendorsPage = lazy(() => import('./pages/VendorsPage').then((m) => ({ default: m.VendorsPage })));
@@ -32,6 +32,9 @@ const PageLoader = () => (
 
 export function App() {
   const [theme, setTheme] = useState<ThemeMode>('mix');
+  const [viewMode, setViewMode] = useState<ViewMode>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 1024 ? 'mobile' : 'desktop',
+  );
   const [activeTab, setActiveTab] = useState<NavTab>('overview');
   const [filters, setFilters] = useState<GlobalFilters>(DEFAULT_FILTERS);
   const [, setDataTick] = useState(0);
@@ -92,6 +95,8 @@ export function App() {
     <ShellLayout
       theme={theme}
       setTheme={setTheme}
+      viewMode={viewMode}
+      setViewMode={setViewMode}
       activeTab={activeTab}
       setActiveTab={setActiveTab}
       filters={filters}
@@ -117,6 +122,7 @@ export function App() {
         <Suspense fallback={null}>
           <PresentationPlayer
             presentation={activePresentation}
+            isMobileView={viewMode === 'mobile'}
             onClose={() => {
               setActivePresentation(null);
               setPresentingBanner(null);
@@ -135,6 +141,7 @@ export function App() {
           mode={assistantMode}
           setMode={setAssistantMode}
           filters={filters}
+          isMobileView={viewMode === 'mobile'}
           onNavigate={(tab) => setActiveTab(tab)}
           onStartPresentation={handleStartPresentation}
         />
