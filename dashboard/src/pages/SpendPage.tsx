@@ -279,7 +279,10 @@ export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
               </tr>
             </thead>
             <tbody>
-              {DATA.categories.map((c) => {
+              {(filters.category === 'ALL'
+                ? DATA.categories
+                : DATA.categories.filter((x) => x.category === filters.category)
+              ).map((c) => {
                 const y24 = DATA.yearCategory.find((yc) => yc.year === '2024' && yc.category === c.category)?.spendCr ?? 0;
                 const y25 = DATA.yearCategory.find((yc) => yc.year === '2025' && yc.category === c.category)?.spendCr ?? 0;
                 const y26 = DATA.yearCategory.find((yc) => yc.year === '2026' && yc.category === c.category)?.spendCr ?? 0;
