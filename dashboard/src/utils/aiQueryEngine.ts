@@ -847,7 +847,8 @@ export function answerDataQuestion(
   }
 
   // 9. Quarterly Comparison ("Compare Q1 vs Q2 vs Q3 vs Q4" optionally for a specific Year/Region/Category)
-  if (hasAny(ql, ['quarter', 'quarterly']) && (f.quarter === 'ALL' || isCompareOp)) {
+  const qMentionsCount = ['q1', 'q2', 'q3', 'q4'].filter((qr) => new RegExp(`\\b${qr}\\b`).test(ql)).length;
+  if ((hasAny(ql, ['quarter', 'quarterly']) || qMentionsCount >= 2) && (f.quarter === 'ALL' || isCompareOp)) {
     const baseSlice = { ...f, quarter: 'ALL' as const };
     const qRows = (['Q1', 'Q2', 'Q3', 'Q4'] as const).map((qr) => ({
       qr,
