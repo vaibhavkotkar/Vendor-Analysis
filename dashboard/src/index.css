@@ -179,3 +179,61 @@
   border-radius: 1rem;
   animation: presenterPulse 1.6s ease-out 2;
 }
+
+/* Mobile View Preview Frame & Small-Screen Ergonomics */
+.mobile-frame-outer {
+  min-height: 100vh;
+  background: radial-gradient(circle at top, rgba(14, 165, 233, 0.14), rgba(2, 6, 23, 0.94));
+  padding: 12px 0;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.mobile-frame {
+  width: 100%;
+  max-width: 430px;
+  min-height: calc(100vh - 24px);
+  border-radius: 28px;
+  overflow-x: hidden;
+  border: 3px solid rgba(148, 163, 184, 0.35);
+  box-shadow: 0 24px 60px rgba(2, 6, 23, 0.65);
+  position: relative;
+}
+
+.mobile-frame .lg\:grid-cols-3,
+.mobile-frame .lg\:grid-cols-4,
+.mobile-frame .xl\:grid-cols-2,
+.mobile-frame .xl\:grid-cols-3,
+.mobile-frame .md\:grid-cols-2,
+.mobile-frame .md\:grid-cols-3 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.mobile-frame .sm\:grid-cols-4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.mobile-frame .lg\:grid-cols-6 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.mobile-frame .xl\:col-span-2,
+.mobile-frame .lg\:col-span-2 {
+  grid-column: span 1 / span 1;
+}
+
+.mobile-frame main {
+  padding: 0.75rem;
+  padding-bottom: 5.5rem;
+}
+
+.mobile-frame h1 {
+  font-size: 1.2rem;
+  line-height: 1.3;
+}
+
+.mobile-frame .surface-card,
+.mobile-frame .hero-banner {
+  padding: 0.9rem;
+}

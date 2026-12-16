@@ -1,4 +1,5 @@
 export type ThemeMode = 'dark' | 'white' | 'mix';
+export type ViewMode = 'desktop' | 'mobile';
 
 export type NavTab =
   | 'overview'
