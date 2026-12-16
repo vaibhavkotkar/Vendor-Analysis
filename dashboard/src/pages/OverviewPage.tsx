@@ -1,16 +1,16 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ResponsiveContainer,
-  ComposedChart,
-  Area,
-  Bar,
+  LineChart,
   Line,
   XAxis,
   YAxis,
   CartesianGrid,
   Tooltip,
   BarChart,
+  Bar,
   Cell,
+  Legend,
 } from 'recharts';
 import {
   ArrowUpRight,
@@ -47,6 +47,7 @@ const PILLARS: ('Spend & Cost' | 'Vendor & Supply' | 'AP & Cash Flow' | 'Risk & 
 ];
 
 export const OverviewPage: React.FC<OverviewPageProps> = ({ filters, onNavigate }) => {
+  const [trendMode, setTrendMode] = useState<'spend' | 'otif'>('spend');
   const ct = DATA.controlTotals;
   const monthly = getFilteredMonthly(filters);
   const snap = computeFilteredSnapshot(filters);
@@ -221,32 +222,55 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ filters, onNavigate 
         </div>
       )}
 
-      {/* Primary Charts Row */}
+      {/* Primary Charts Row: Simple Line Chart + Bar Chart */}
       <section className="grid grid-cols-1 xl:grid-cols-3 gap-5">
-        {/* 36-Month Spend & OTIF / PPV Trajectory */}
+        {/* Clean Line Chart: Spend or OTIF % */}
         <div className="surface-card rounded-2xl p-5 xl:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
-              <div className="text-[10px] font-bold uppercase tracking-widest text-sky-500 mb-0.5">Time-Series Telemetry</div>
-              <h2 className="font-display text-base font-bold">Monthly PO Spend (₹ Cr) vs OTIF Delivery %</h2>
+              <div className="text-[10px] font-bold uppercase tracking-widest text-sky-500 mb-0.5">Line Chart • Time-Series</div>
+              <h2 className="font-display text-base font-bold">
+                {trendMode === 'spend' ? 'PO Spend vs Emergency Spend Trend (₹ Cr)' : 'On-Time In-Full (OTIF %) Delivery Trend'}
+              </h2>
               <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                Seasonal Jun–Sep monsoon OTIF dips vs emergency spend spikes
+                {trendMode === 'spend'
+                  ? 'Monthly/daily purchase order spend trajectory alongside unplanned emergency spend'
+                  : 'Monthly OTIF % performance across 2024–2026 (dips reflect Jun–Sep monsoon months)'}
               </p>
             </div>
-            <button
-              onClick={() => onNavigate('spend')}
-              className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg surface-elevated hover:border-sky-500/40 cursor-pointer"
-            >
-              Spend Drilldown <ArrowUpRight className="h-3.5 w-3.5" />
-            </button>
+            <div className="flex items-center gap-2">
+              <div className="inline-flex p-0.5 rounded-lg border text-[11px]" style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-input)' }}>
+                <button
+                  onClick={() => setTrendMode('spend')}
+                  className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer transition ${trendMode === 'spend' ? 'bg-sky-500 text-white' : 'opacity-75'}`}
+                >
+                  Spend Line
+                </button>
+                <button
+                  onClick={() => setTrendMode('otif')}
+                  className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer transition ${trendMode === 'otif' ? 'bg-emerald-500 text-white' : 'opacity-75'}`}
+                >
+                  OTIF % Line
+                </button>
+              </div>
+              <button
+                onClick={() => onNavigate('spend')}
+                className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg surface-elevated hover:border-sky-500/40 cursor-pointer"
+              >
+                Drilldown <ArrowUpRight className="h-3.5 w-3.5" />
+              </button>
+            </div>
           </div>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={monthly}>
+              <LineChart data={monthly}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
                 <XAxis dataKey="ym" tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} minTickGap={24} />
-                <YAxis yAxisId="left" tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} unit=" Cr" />
-                <YAxis yAxisId="right" orientation="right" domain={[35, 95]} tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} unit="%" />
+                <YAxis
+                  tick={{ fontSize: 11, fill: 'var(--chart-tick)' }}
+                  domain={trendMode === 'otif' ? [35, 95] : ['auto', 'auto']}
+                  unit={trendMode === 'otif' ? '%' : ' Cr'}
+                />
                 <Tooltip
                   contentStyle={{
                     backgroundColor: 'var(--bg-card)',
@@ -256,19 +280,16 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ filters, onNavigate 
                     fontSize: 12,
                   }}
                 />
-                <Area
-                  yAxisId="left"
-                  type="monotone"
-                  dataKey="spendCr"
-                  name="PO Spend (₹ Cr)"
-                  fill="rgba(14, 165, 233, 0.16)"
-                  stroke="#0ea5e9"
-                  strokeWidth={2}
-                  isAnimationActive={false}
-                />
-                <Bar yAxisId="left" dataKey="emergSpendCr" name="Emergency Spend (₹ Cr)" fill="#f59e0b" radius={[3, 3, 0, 0]} barSize={10} isAnimationActive={false} />
-                <Line yAxisId="right" type="monotone" dataKey="otifPct" name="OTIF %" stroke="#10b981" strokeWidth={2.5} dot={false} isAnimationActive={false} />
-              </ComposedChart>
+                <Legend />
+                {trendMode === 'spend' ? (
+                  <>
+                    <Line type="monotone" dataKey="spendCr" name="PO Spend (₹ Cr)" stroke="#0ea5e9" strokeWidth={2.5} dot={false} isAnimationActive={false} />
+                    <Line type="monotone" dataKey="emergSpendCr" name="Emergency Spend (₹ Cr)" stroke="#f59e0b" strokeWidth={2} dot={false} isAnimationActive={false} />
+                  </>
+                ) : (
+                  <Line type="monotone" dataKey="otifPct" name="OTIF Delivery %" stroke="#10b981" strokeWidth={2.5} dot={{ r: 2 }} isAnimationActive={false} />
+                )}
+              </LineChart>
             </ResponsiveContainer>
           </div>
         </div>
@@ -322,6 +343,57 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ filters, onNavigate 
               <div className="font-bold font-mono-num text-sm text-emerald-500 mt-0.5">₹22.5 – ₹31.0 Cr</div>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* Regional Performance Matrix (Simple Matrix Visual) */}
+      <section className="surface-card rounded-2xl p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <div className="text-[10px] font-bold uppercase tracking-widest text-indigo-500 mb-0.5">Matrix View</div>
+            <h2 className="font-display text-base font-bold">Region × Procurement Performance Matrix</h2>
+            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+              Side-by-side baseline comparison across North, South, East, and West construction hubs
+            </p>
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr className="border-b" style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}>
+                <th className="py-2 pr-3 font-semibold">Region</th>
+                <th className="py-2 px-3 font-semibold">PO Count</th>
+                <th className="py-2 px-3 font-semibold">PO Spend</th>
+                <th className="py-2 px-3 font-semibold">Net PPV</th>
+                <th className="py-2 px-3 font-semibold">OTIF %</th>
+                <th className="py-2 px-3 font-semibold">Monsoon Delay</th>
+                <th className="py-2 px-3 font-semibold">Open Payables</th>
+                <th className="py-2 pl-3 font-semibold">Retention Held</th>
+              </tr>
+            </thead>
+            <tbody>
+              {DATA.regions.map((reg) => (
+                <tr key={reg.region} className="border-b last:border-b-0" style={{ borderColor: 'var(--border-subtle)' }}>
+                  <td className="py-2.5 pr-3 font-bold">{reg.region} Region</td>
+                  <td className="py-2.5 px-3 font-mono-num">{reg.poCount.toLocaleString('en-IN')}</td>
+                  <td className="py-2.5 px-3 font-mono-num font-bold text-sky-500">{formatCr(reg.spendCr)}</td>
+                  <td className="py-2.5 px-3 font-mono-num">
+                    <span className={`px-2 py-0.5 rounded-md font-bold ${reg.ppvCr > 3.5 ? 'bg-rose-500/15 text-rose-500' : 'bg-amber-500/15 text-amber-500'}`}>
+                      {formatCr(reg.ppvCr, true)}
+                    </span>
+                  </td>
+                  <td className="py-2.5 px-3 font-mono-num">
+                    <span className={`px-2 py-0.5 rounded-md font-bold ${reg.otifPct >= 65 ? 'bg-emerald-500/15 text-emerald-500' : 'bg-amber-500/15 text-amber-500'}`}>
+                      {reg.otifPct}%
+                    </span>
+                  </td>
+                  <td className="py-2.5 px-3 font-mono-num">{reg.monsoonAvgDelay} Days</td>
+                  <td className="py-2.5 px-3 font-mono-num">{formatCr(reg.outstandingCr)}</td>
+                  <td className="py-2.5 pl-3 font-mono-num">{formatCr(reg.retentionCr)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </section>
 
