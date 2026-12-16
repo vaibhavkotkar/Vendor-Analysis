@@ -8,6 +8,7 @@ import {
   LineChart,
   Line,
   Legend,
+  ReferenceLine,
 } from 'recharts';
 import { BrainCircuit, Calculator, TrendingUp, AlertTriangle, CheckCircle2, Sparkles } from 'lucide-react';
 import { DATA, formatCr, getFilteredVendors, computeFilteredSnapshot } from '../data/dataService';
@@ -384,7 +385,8 @@ export const AdvancedAnalyticsPage: React.FC<AdvancedAnalyticsPageProps> = ({ fi
                   }}
                 />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
-                {filteredPriceCategories.map((c, idx) => (
+                <ReferenceLine y={100} stroke="#94a3b8" strokeDasharray="4 4" label={{ value: 'Contract Base = 100', position: 'insideBottomRight', fill: '#94a3b8', fontSize: 10 }} />
+                {filteredPriceCategories.slice(0, 4).map((c, idx) => (
                   <Line
                     key={c.category}
                     type="monotone"

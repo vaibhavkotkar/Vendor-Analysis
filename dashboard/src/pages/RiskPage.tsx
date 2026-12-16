@@ -9,6 +9,7 @@ import {
   Tooltip,
   Legend,
   Cell,
+  LabelList,
 } from 'recharts';
 import { CloudRain, HardHat, Search, ShieldAlert } from 'lucide-react';
 import {
@@ -61,7 +62,7 @@ export const RiskPage: React.FC<RiskPageProps> = ({ filters }) => {
           </div>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={snap.categories.slice(0, 8)}>
+              <BarChart data={snap.categories.slice(0, 6)} margin={{ top: 18 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
                 <XAxis
                   dataKey="category"
@@ -79,8 +80,12 @@ export const RiskPage: React.FC<RiskPageProps> = ({ filters }) => {
                   }}
                 />
                 <Legend />
-                <Bar dataKey="monsoonAvgDelay" name="Monsoon Avg Delay (Days)" fill="#38bdf8" radius={[5, 5, 0, 0]} isAnimationActive={false} />
-                <Bar dataKey="nonMonsoonAvgDelay" name="Non-Monsoon Avg Delay (Days)" fill="#94a3b8" radius={[5, 5, 0, 0]} isAnimationActive={false} />
+                <Bar dataKey="monsoonAvgDelay" name="Monsoon Avg Delay (Days)" fill="#38bdf8" radius={[5, 5, 0, 0]} isAnimationActive={false}>
+                  <LabelList dataKey="monsoonAvgDelay" position="top" formatter={(v: number) => `${v}d`} style={{ fontSize: 10, fontWeight: 700, fill: '#38bdf8' }} />
+                </Bar>
+                <Bar dataKey="nonMonsoonAvgDelay" name="Non-Monsoon Avg Delay (Days)" fill="#94a3b8" radius={[5, 5, 0, 0]} isAnimationActive={false}>
+                  <LabelList dataKey="nonMonsoonAvgDelay" position="top" formatter={(v: number) => `${v}d`} style={{ fontSize: 10, fontWeight: 700, fill: 'var(--text-muted)' }} />
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -97,13 +102,13 @@ export const RiskPage: React.FC<RiskPageProps> = ({ filters }) => {
             </p>
             <div className="h-48">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={auditOutcomes} layout="vertical" margin={{ left: 6, right: 16 }}>
+                <BarChart data={auditOutcomes} layout="vertical" margin={{ left: 6, right: 44 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
                   <XAxis type="number" tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} />
                   <YAxis
                     type="category"
                     dataKey="outcome"
-                    width={125}
+                    width={118}
                     tick={{ fontSize: 10, fill: 'var(--chart-tick)' }}
                     tickFormatter={(v: string) => v.split(' - ')[0]}
                   />
@@ -117,6 +122,7 @@ export const RiskPage: React.FC<RiskPageProps> = ({ filters }) => {
                     }}
                   />
                   <Bar dataKey="count" name="Audits" radius={[0, 6, 6, 0]} isAnimationActive={false}>
+                    <LabelList dataKey="pct" position="right" formatter={(v: number) => `${v}%`} style={{ fontSize: 11, fontWeight: 700, fill: 'var(--text-primary)' }} />
                     {auditOutcomes.map((_, i) => (
                       <Cell key={i} fill={['#10b981', '#f59e0b', '#f43f5e'][i % 3]} />
                     ))}
