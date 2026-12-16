@@ -11,6 +11,8 @@ import {
   Bar,
   Cell,
   Legend,
+  LabelList,
+  ReferenceLine,
 } from 'recharts';
 import {
   ArrowUpRight,
@@ -281,6 +283,9 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ filters, onNavigate 
                   }}
                 />
                 <Legend />
+                {trendMode === 'otif' && (
+                  <ReferenceLine y={85} stroke="#10b981" strokeDasharray="4 4" label={{ value: 'Target 85%', position: 'insideTopRight', fill: '#10b981', fontSize: 10 }} />
+                )}
                 {trendMode === 'spend' ? (
                   <>
                     <Line type="monotone" dataKey="spendCr" name="PO Spend (₹ Cr)" stroke="#0ea5e9" strokeWidth={2.5} dot={false} isAnimationActive={false} />
@@ -304,15 +309,15 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ filters, onNavigate 
             </p>
             <div className="h-52">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={snap.tiers} layout="vertical" margin={{ left: 8, right: 20 }}>
+                <BarChart data={snap.tiers} layout="vertical" margin={{ left: 4, right: 42 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
                   <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} unit="%" />
                   <YAxis
                     type="category"
                     dataKey="tier"
-                    width={95}
+                    width={70}
                     tick={{ fontSize: 11, fill: 'var(--chart-tick)' }}
-                    tickFormatter={(v: string) => v.replace(' Strategic', '').replace(' Preferred', '').replace(' Standard', '').replace(' Ad-hoc', '')}
+                    tickFormatter={(v: string) => v.split(' ')[0]}
                   />
                   <Tooltip
                     contentStyle={{
@@ -324,6 +329,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ filters, onNavigate 
                     }}
                   />
                   <Bar dataKey="otifPct" name="OTIF %" radius={[0, 6, 6, 0]} isAnimationActive={false}>
+                    <LabelList dataKey="otifPct" position="right" formatter={(v: number) => `${v}%`} style={{ fontSize: 11, fontWeight: 700, fill: 'var(--text-primary)' }} />
                     {snap.tiers.map((_, idx) => (
                       <Cell key={idx} fill={['#10b981', '#0ea5e9', '#f59e0b', '#f43f5e'][idx % 4]} />
                     ))}
