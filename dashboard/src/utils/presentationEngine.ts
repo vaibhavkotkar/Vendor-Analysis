@@ -73,10 +73,10 @@ function detectFiltersFromQuery(q: string): GlobalFilters {
   return { ...DEFAULT_FILTERS, year, quarter, month, region, category, tier };
 }
 
-export function buildVideoPresentation(rawQuestion: string): VideoPresentation {
+export function buildVideoPresentation(rawQuestion: string, activeDashboardFilters?: GlobalFilters): VideoPresentation {
   const q = rawQuestion.trim() || 'Give me an executive overview';
   const ql = q.toLowerCase();
-  const baseAns = answerDataQuestion(q);
+  const baseAns = answerDataQuestion(q, activeDashboardFilters);
   const detected = detectFiltersFromQuery(q);
 
   // Check for specific Project / Vendor ID
@@ -389,6 +389,164 @@ export function buildVideoPresentation(rawQuestion: string): VideoPresentation {
             { label: 'Target Discrepancy', value: '≤ 1.5%', tone: 'good' },
           ],
           durationSec: 8,
+        },
+      ],
+    };
+  }
+
+  // Regional comparison story
+  if (ql.includes('region') || /\b(north|south|east|west)\b/.test(ql)) {
+    const bySpend = [...DATA.regions].sort((a, b) => b.spendCr - a.spendCr);
+    const worstOtif = [...DATA.regions].sort((a, b) => a.otifPct - b.otifPct)[0];
+    const topReg = bySpend[0];
+    return {
+      question: q,
+      title: 'Regional Spend, PPV & Delivery Walkthrough',
+      scenes: [
+        {
+          id: 'reg-1',
+          title: '1. All-Regions Portfolio Overview',
+          subtitle: 'Opening Risk & Regional Portfolio • Baseline',
+          tab: 'risk',
+          filters: ALL_FILTERS,
+          narration: baseAns.speechText,
+          highlightMetrics: [
+            { label: `${topReg.region} Spend`, value: formatCr(topReg.spendCr) },
+            { label: `${worstOtif.region} OTIF`, value: `${worstOtif.otifPct}%`, tone: 'warn' },
+            { label: 'Total Sites', value: '60 Projects' },
+          ],
+          durationSec: 10,
+        },
+        {
+          id: 'reg-2',
+          title: `2. Filtering Top Spend: ${topReg.region} Region`,
+          subtitle: `Modifying Region Filter → ${topReg.region}`,
+          tab: 'overview',
+          filters: { ...DEFAULT_FILTERS, region: topReg.region },
+          narration: `${topReg.region} region generates ${topReg.spendCr} crore rupees across ${topReg.poCount} purchase orders with ${topReg.ppvCr} crore rupees in price variance and ${topReg.otifPct} percent OTIF.`,
+          highlightMetrics: [
+            { label: `${topReg.region} Spend`, value: formatCr(topReg.spendCr) },
+            { label: 'Slice PPV', value: formatCr(topReg.ppvCr, true), tone: 'bad' },
+            { label: 'Open AP', value: formatCr(topReg.outstandingCr) },
+          ],
+          durationSec: 9,
+        },
+        {
+          id: 'reg-3',
+          title: `3. Bottleneck Focus: ${worstOtif.region} Region`,
+          subtitle: `Modifying Region Filter → ${worstOtif.region}`,
+          tab: 'spend',
+          filters: { ...DEFAULT_FILTERS, region: worstOtif.region },
+          narration: `Switching to ${worstOtif.region} region shows the lowest OTIF at ${worstOtif.otifPct} percent and monsoon delay of ${worstOtif.monsoonAvgDelay} days across ${worstOtif.poCount} orders.`,
+          highlightMetrics: [
+            { label: `${worstOtif.region} OTIF`, value: `${worstOtif.otifPct}%`, tone: 'bad' },
+            { label: 'Monsoon Delay', value: `${worstOtif.monsoonAvgDelay} Days`, tone: 'bad' },
+            { label: 'Slice Spend', value: formatCr(worstOtif.spendCr) },
+          ],
+          durationSec: 9,
+        },
+      ],
+    };
+  }
+
+  // Risk / Blacklisted / Audits / Quality / Defects story
+  if (ql.includes('blacklist') || ql.includes('risk') || ql.includes('audit') || ql.includes('safety') || ql.includes('defect') || ql.includes('reject') || ql.includes('quality') || ql.includes('fr-08') || ql.includes('worst')) {
+    return {
+      question: q,
+      title: 'Vendor Risk, EHS Audits & Quality Governance',
+      scenes: [
+        {
+          id: 'rsk-1',
+          title: '1. Watchlist & Quality Scorecard',
+          subtitle: 'Opening Vendor Scorecard & Defect Analysis',
+          tab: 'vendors',
+          filters: ALL_FILTERS,
+          narration: baseAns.speechText,
+          highlightMetrics: (baseAns.metrics || []).slice(0, 3),
+          durationSec: 11,
+        },
+        {
+          id: 'rsk-2',
+          title: '2. Site Audits & EHS Incidents',
+          subtitle: 'Opening Projects, Monsoon & EHS Governance',
+          tab: 'risk',
+          filters: ALL_FILTERS,
+          narration: `Across ${DATA.controlTotals.auditCount} site audits, ${DATA.discrepancyImpact.totalIncidents} safety incidents occurred. Enforcing FR-08 auto-holds vendors below 65 audit score or with repeated safety incidents.`,
+          highlightMetrics: [
+            { label: 'Site Audits', value: `${DATA.controlTotals.auditCount}` },
+            { label: 'Avg Audit Score', value: `${DATA.discrepancyImpact.avgOverallAuditScore}/100` },
+            { label: 'Safety Incidents', value: `${DATA.discrepancyImpact.totalIncidents}`, tone: 'bad' },
+          ],
+          durationSec: 9,
+        },
+        {
+          id: 'rsk-3',
+          title: '3. Tier-4 Ad-hoc Risk Isolation',
+          subtitle: 'Modifying Tier Filter → Tier-4 Ad-hoc',
+          tab: 'overview',
+          filters: { ...DEFAULT_FILTERS, tier: 'Tier-4 Ad-hoc' },
+          narration: `Filtering the dashboard to Tier-4 Ad-hoc vendors isolates the highest rejection and lowest OTIF segment, reinforcing why shifting volume to Tier-1 Strategic suppliers protects site safety and quality.`,
+          highlightMetrics: [
+            { label: 'Tier-4 OTIF', value: `${DATA.tiers[3]?.otifPct}%`, tone: 'bad' },
+            { label: 'Tier-1 OTIF', value: `${DATA.tiers[0]?.otifPct}%`, tone: 'good' },
+            { label: 'QA Gate Impact', value: '₹2.5–3.5 Cr', tone: 'good' },
+          ],
+          durationSec: 9,
+        },
+      ],
+    };
+  }
+
+  // Quarterly walkthrough story
+  if (ql.includes('quarter') || /\bq[1-4]\b/.test(ql)) {
+    const q1 = computeFilteredSnapshot({ ...DEFAULT_FILTERS, quarter: 'Q1' });
+    const q3 = computeFilteredSnapshot({ ...DEFAULT_FILTERS, quarter: 'Q3' });
+    const q4 = computeFilteredSnapshot({ ...DEFAULT_FILTERS, quarter: 'Q4' });
+    return {
+      question: q,
+      title: 'Quarterly Seasonality & Monsoon Walkthrough (Q1 → Q4)',
+      scenes: [
+        {
+          id: 'qtr-1',
+          title: '1. Q1 Peak Construction Window (Jan–Mar)',
+          subtitle: 'Modifying Quarter Filter → Q1 (Jan–Mar)',
+          tab: 'overview',
+          filters: { ...DEFAULT_FILTERS, quarter: 'Q1' },
+          narration: `In Q1, January to March, procurement spend totals ${q1.poSpendCr} crore rupees across ${q1.poCount} orders with ${q1.otifPct} percent OTIF.`,
+          highlightMetrics: [
+            { label: 'Q1 Spend', value: formatCr(q1.poSpendCr) },
+            { label: 'Q1 OTIF', value: `${q1.otifPct}%` },
+            { label: 'Q1 PPV', value: formatCr(q1.ppvCr, true) },
+          ],
+          durationSec: 9,
+        },
+        {
+          id: 'qtr-2',
+          title: '2. Q3 Monsoon Disruption (Jul–Sep)',
+          subtitle: 'Modifying Quarter Filter → Q3 (Jul–Sep)',
+          tab: 'risk',
+          filters: { ...DEFAULT_FILTERS, quarter: 'Q3' },
+          narration: `Stepping into Q3 monsoon quarter slows execution to ${q3.poSpendCr} crore rupees while OTIF drops to ${q3.otifPct} percent and avg delay climbs to ${q3.avgDelayDays} days.`,
+          highlightMetrics: [
+            { label: 'Q3 Spend', value: formatCr(q3.poSpendCr) },
+            { label: 'Q3 OTIF', value: `${q3.otifPct}%`, tone: 'bad' },
+            { label: 'Q3 Delay', value: `${q3.avgDelayDays} Days`, tone: 'bad' },
+          ],
+          durationSec: 9,
+        },
+        {
+          id: 'qtr-3',
+          title: '3. Q4 Post-Monsoon Surge (Oct–Dec)',
+          subtitle: 'Modifying Quarter Filter → Q4 (Oct–Dec)',
+          tab: 'spend',
+          filters: { ...DEFAULT_FILTERS, quarter: 'Q4' },
+          narration: `In Q4 recovery, spend rebounds to ${q4.poSpendCr} crore rupees with ${q4.otifPct} percent OTIF, making Q4 ideal for forward rate-card locking.`,
+          highlightMetrics: [
+            { label: 'Q4 Spend', value: formatCr(q4.poSpendCr) },
+            { label: 'Q4 OTIF', value: `${q4.otifPct}%`, tone: 'good' },
+            { label: 'Q4 PPV', value: formatCr(q4.ppvCr, true) },
+          ],
+          durationSec: 9,
         },
       ],
     };

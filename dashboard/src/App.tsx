@@ -134,6 +134,7 @@ export function App() {
           setIsOpen={setAssistantOpen}
           mode={assistantMode}
           setMode={setAssistantMode}
+          filters={filters}
           onNavigate={(tab) => setActiveTab(tab)}
           onStartPresentation={handleStartPresentation}
         />

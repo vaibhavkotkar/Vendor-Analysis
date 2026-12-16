@@ -19,7 +19,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { answerDataQuestion, type AssistantAnswer } from '../utils/aiQueryEngine';
-import { ensureDetailDataLoaded } from '../data/dataService';
+import { ensureDetailDataLoaded, formatFilterSummaryParts, hasActiveFilters } from '../data/dataService';
 import { buildVideoPresentation, type VideoPresentation } from '../utils/presentationEngine';
 import {
   HAS_LOCAL_SPEECH_BACKEND,
@@ -36,7 +36,7 @@ import {
   transcribeWithLocalWhisper,
   type LocalMicSession,
 } from '../utils/localRecorder';
-import type { NavTab } from '../types/analytics';
+import type { GlobalFilters, NavTab } from '../types/analytics';
 
 type PreferredFormat = 'ask' | 'chat' | 'voice' | 'presentation';
 
@@ -56,18 +56,23 @@ interface AssistantWidgetProps {
   setIsOpen: (open: boolean) => void;
   mode: 'chat' | 'voice';
   setMode: (mode: 'chat' | 'voice') => void;
+  filters: GlobalFilters;
   onNavigate: (tab: NavTab) => void;
   onStartPresentation: (pres: VideoPresentation, voiceURI?: string) => void;
 }
 
 const SUGGESTED_QUESTIONS = [
+  'Compare North, South, East and West regions',
   'How does monsoon affect delivery delays?',
+  'Which projects have high budget burn or delays?',
   'What is our total PPV leakage and emergency spend?',
   'Show MSME overdue invoices and retention held',
-  'Who are the blacklisted or lowest-scoring vendors?',
-  'Compare 2024 vs 2025 vs 2026 spend',
+  'Who are the blacklisted or FR-08 vendors?',
+  'Show top inflated BOQ materials & 2027 forecast',
+  'List all 16 KPIs and critical targets',
+  'Show Q3 2025 Cement spend and OTIF',
+  'Brief the BRD requirements & saving levers',
   'Tell me about PRJ-001',
-  'Explain Tier-4 vs Tier-1 vendor performance',
 ];
 
 function renderRichText(text: string) {
@@ -95,18 +100,18 @@ export const AssistantWidget: React.FC<AssistantWidgetProps> = ({
   setIsOpen,
   mode,
   setMode,
+  filters,
   onNavigate,
   onStartPresentation,
 }) => {
   const [messages, setMessages] = useState<ChatMessage[]>(() => {
-    const welcome = answerDataQuestion('Give me KPI summary');
+    const welcome = answerDataQuestion('help');
     return [
       {
         id: 'welcome',
         role: 'assistant',
-        text: "Hi! I'm **BuildIQ AI** — connected to all **77,102 records**. Type or speak any question, and I'll ask whether you want the explanation in **Chat**, **Voice**, or **Video Presentation** format!",
-        queryForVideo: 'Give me executive KPI summary',
-        answer: welcome,
+        text: welcome.text,
+        answer: { metrics: welcome.metrics, suggestedTab: welcome.suggestedTab, text: welcome.text, speechText: welcome.speechText },
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       },
     ];
@@ -189,7 +194,7 @@ export const AssistantWidget: React.FC<AssistantWidgetProps> = ({
     stopSpeaking();
     setIsOpen(false);
     await ensureDetailDataLoaded();
-    const pres = buildVideoPresentation(questionText);
+    const pres = buildVideoPresentation(questionText, filters);
     onStartPresentation(pres, selectedVoiceURI);
   };
 
@@ -199,7 +204,7 @@ export const AssistantWidget: React.FC<AssistantWidgetProps> = ({
     format: 'chat' | 'voice' | 'presentation' | 'all',
   ) => {
     await ensureDetailDataLoaded();
-    const answer = answerDataQuestion(queryText);
+    const answer = answerDataQuestion(queryText, filters);
 
     setMessages((prev) =>
       prev.map((m) => {
@@ -246,7 +251,7 @@ export const AssistantWidget: React.FC<AssistantWidgetProps> = ({
 
     // Voice Agent tab speaks directly unless user switched to presentation
     if (fromVoice && modeRef.current === 'voice') {
-      const answer = answerDataQuestion(trimmed);
+      const answer = answerDataQuestion(trimmed, filters);
       setMessages((prev) => [
         ...prev,
         { id: userMsgId, role: 'user', text: trimmed, timestamp: now },
@@ -278,7 +283,7 @@ export const AssistantWidget: React.FC<AssistantWidgetProps> = ({
       return;
     }
 
-    const answer = answerDataQuestion(trimmed);
+    const answer = answerDataQuestion(trimmed, filters);
     setMessages((prev) => [
       ...prev,
       { id: userMsgId, role: 'user', text: trimmed, timestamp: now },
@@ -446,8 +451,10 @@ export const AssistantWidget: React.FC<AssistantWidgetProps> = ({
               </div>
               <div>
                 <div className="font-display font-bold text-sm leading-tight">BuildIQ AI • Voice, Chat & Video</div>
-                <div className="text-[10px] text-sky-300">
-                  77,102 rows • {HAS_LOCAL_SPEECH_BACKEND ? 'Local Whisper Mic Ready' : 'GitHub Web App Mode'}
+                <div className="text-[10px] text-sky-300 truncate max-w-[300px]">
+                  {hasActiveFilters(filters)
+                    ? `Active Slice: ${formatFilterSummaryParts(filters).slice(0, 2).join(' • ')}`
+                    : `77,102 rows • ${HAS_LOCAL_SPEECH_BACKEND ? 'Local Whisper Mic Ready' : 'GitHub Web App Mode'}`}
                 </div>
               </div>
             </div>
