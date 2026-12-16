@@ -548,8 +548,11 @@ export function answerDataQuestion(
   const slice = extractQuerySlice(q, activeDashboardFilters);
   const f = slice.filters;
   const metric = detectMetric(ql);
-  const isMaxOp = hasWord(ql, ['highest', 'most', 'top', 'largest', 'max', 'maximum', 'peak', 'biggest', 'leading', 'heaviest', 'worst']);
-  const isMinOp = hasWord(ql, ['lowest', 'least', 'bottom', 'min', 'minimum', 'smallest', 'cheapest', 'best']);
+  const isMaxOp = hasWord(ql, ['highest', 'most', 'top', 'largest', 'max', 'maximum', 'peak', 'biggest', 'leading', 'heaviest']);
+  const isMinOp = hasWord(ql, ['lowest', 'least', 'bottom', 'min', 'minimum', 'smallest', 'cheapest']);
+  const isBestOp = hasWord(ql, ['best']);
+  const isWorstOp = hasWord(ql, ['worst']);
+  const isRankOp = isMaxOp || isMinOp || isBestOp || isWorstOp;
   const isCountOp = hasAny(ql, ['how many', 'count of', 'number of', 'total count']);
   const isCompareOp = hasAny(ql, ['compare', 'comparison', ' vs ', 'versus', 'across', 'breakdown']);
 
@@ -732,17 +735,24 @@ export function answerDataQuestion(
     };
   }
 
-  // 7. Dynamic Entity Ranking by ANY Metric ("Which vendor/project/category/month/region has highest/lowest X?")
-  if ((isMaxOp || isMinOp) && hasWord(ql, ['vendor', 'vendors', 'supplier', 'suppliers'])) {
-    const m: MetricKey = metric || (ql.includes('worst') ? 'score' : 'spend');
-    const asc = m === 'otif' || m === 'quality' || m === 'compliance' || m === 'score' || m === 'audit'
-      ? isMinOp || ql.includes('worst')
-      : isMinOp && !ql.includes('worst');
+  // 7. Dynamic Entity Ranking by ANY Metric ("Which vendor/project/category/month/region has highest/lowest/best/worst X?")
+  const isPositiveMetric = (m: MetricKey) => m === 'otif' || m === 'quality' || m === 'compliance' || m === 'score' || m === 'audit';
+  const shouldSortAsc = (m: MetricKey) => {
+    if (isMinOp) return true;
+    if (isMaxOp) return false;
+    if (isBestOp) return !isPositiveMetric(m);
+    if (isWorstOp) return isPositiveMetric(m);
+    return false;
+  };
+
+  if (isRankOp && hasWord(ql, ['vendor', 'vendors', 'supplier', 'suppliers'])) {
+    const m: MetricKey = metric || (isWorstOp || isBestOp ? 'score' : 'spend');
+    const asc = shouldSortAsc(m);
     const pool = getFilteredVendors(f).filter((v) => v.poCount >= 5);
     const sorted = [...pool].sort((a, b) => asc ? getVendorMetricVal(a, m) - getVendorMetricVal(b, m) : getVendorMetricVal(b, m) - getVendorMetricVal(a, m));
     const top5 = sorted.slice(0, 5);
     const winner = top5[0];
-    const dirLabel = asc ? 'Lowest' : 'Highest';
+    const dirLabel = isBestOp ? 'Best' : isWorstOp ? 'Worst' : asc ? 'Lowest' : 'Highest';
     const timeNote =
       f.year !== 'ALL' || f.quarter !== 'ALL' || f.month !== 'ALL' || f.dateFrom || f.dateTo
         ? `\n• *Transparency Note:* Vendor-level leaderboard rows reflect **2024–2026 cumulative supplier totals** matching your region/category/tier criteria.`
@@ -764,14 +774,14 @@ export function answerDataQuestion(
     };
   }
 
-  if ((isMaxOp || isMinOp) && hasWord(ql, ['project', 'projects', 'site', 'sites'])) {
-    const m: MetricKey = metric || (ql.includes('worst') ? 'otif' : 'burn');
-    const asc = m === 'otif' || m === 'audit' ? isMinOp || ql.includes('worst') : isMinOp && !ql.includes('worst');
+  if (isRankOp && hasWord(ql, ['project', 'projects', 'site', 'sites'])) {
+    const m: MetricKey = metric || (isWorstOp || isBestOp ? 'otif' : 'burn');
+    const asc = shouldSortAsc(m);
     const pool = getFilteredProjects(f);
     const sorted = [...pool].sort((a, b) => asc ? getProjectMetricVal(a, m) - getProjectMetricVal(b, m) : getProjectMetricVal(b, m) - getProjectMetricVal(a, m));
     const top5 = sorted.slice(0, 5);
     const winner = top5[0];
-    const dirLabel = asc ? 'Lowest' : 'Highest';
+    const dirLabel = isBestOp ? 'Best' : isWorstOp ? 'Worst' : asc ? 'Lowest' : 'Highest';
     return {
       text: `**${dirLabel} Project Site by ${METRIC_LABELS[m]} (${pool.length} Sites):**\n• **#1 Site:** **${winner.name}** (${winner.type}, ${winner.city} — PM: **${winner.manager}**) at **${formatProjectMetricCell(winner, m)}** (${METRIC_LABELS[m]}), total spend **${formatCr(winner.spendCr)}** vs budget **${formatCr(winner.budgetCr)}**.`,
       speechText: `The project site with the ${dirLabel.toLowerCase()} ${METRIC_LABELS[m]} is ${winner.name} in ${winner.city} at ${formatProjectMetricCell(winner, m)}.`,
@@ -788,16 +798,16 @@ export function answerDataQuestion(
     };
   }
 
-  if ((isMaxOp || isMinOp) && hasWord(ql, ['month', 'months'])) {
+  if (isRankOp && hasWord(ql, ['month', 'months'])) {
     const series = DATA.monthlySeries.filter((m) => (f.year === 'ALL' ? true : m.year === f.year));
-    const mKey = metric || 'spend';
+    const mKey = metric || (isWorstOp || isBestOp ? 'otif' : 'spend');
     const getMVal = (x: (typeof DATA.monthlySeries)[number]) =>
       mKey === 'ppv' ? x.ppvCr : mKey === 'otif' ? x.otifPct : mKey === 'delay' ? x.avgDelayDays : mKey === 'emergency' ? x.emergPct : mKey === 'rejection' ? x.rejRatePct : mKey === 'incidents' ? x.incidents : mKey === 'overdue' ? x.overdueCr : mKey === 'retention' ? x.retentionCr : mKey === 'discrepancy' ? x.discRatePct : mKey === 'invoiced' ? x.invoicedCr : x.spendCr;
-    const asc = mKey === 'otif' || mKey === 'audit' ? isMinOp || ql.includes('worst') : isMinOp && !ql.includes('worst');
+    const asc = shouldSortAsc(mKey);
     const sorted = [...series].sort((a, b) => (asc ? getMVal(a) - getMVal(b) : getMVal(b) - getMVal(a)));
     const top5 = sorted.slice(0, 5);
     const w = top5[0];
-    const dirLabel = asc ? 'Lowest' : 'Highest';
+    const dirLabel = isBestOp ? 'Best' : isWorstOp ? 'Worst' : asc ? 'Lowest' : 'Highest';
     return {
       text: `**${dirLabel} Month by ${METRIC_LABELS[mKey]} (${f.year === 'ALL' ? '2024–2026' : f.year}):**\n• **#1 Month:** **${w.ym}**${w.isMonsoon ? ' (Monsoon)' : ''} — Spend: **${formatCr(w.spendCr)}** | PPV: **${formatCr(w.ppvCr, true)}** | OTIF: **${w.otifPct}%** | Avg Delay: **${w.avgDelayDays}d** | Emergencies: **${w.emergPct}%**.`,
       speechText: `The month with the ${dirLabel.toLowerCase()} ${METRIC_LABELS[mKey]} is ${w.ym}, recording ${w.spendCr} crore rupees spend, ${w.ppvCr} crore rupees price variance, and ${w.otifPct} percent on-time in-full.`,
@@ -862,7 +872,7 @@ export function answerDataQuestion(
   }
 
   // 10. Exact Slice Query (Date Range, Quarter, Month, Single Year, or Multi-Dimension Slice)
-  if (slice.hasExplicitSlice && (f.dateFrom || f.dateTo || f.quarter !== 'ALL' || f.month !== 'ALL' || (f.region !== 'ALL' && (f.category !== 'ALL' || f.tier !== 'ALL' || f.year !== 'ALL')) || (f.year !== 'ALL' && (metric !== null || f.category !== 'ALL' || f.tier !== 'ALL')) || activeDashboardFilters && hasActiveFilters(activeDashboardFilters) && hasAny(ql, ['current', 'active', 'this slice', 'this view', 'filtered']))) {
+  if (slice.hasExplicitSlice && (f.dateFrom || f.dateTo || f.quarter !== 'ALL' || f.month !== 'ALL' || f.year !== 'ALL' || (f.region !== 'ALL' && (f.category !== 'ALL' || f.tier !== 'ALL')) || (activeDashboardFilters && hasActiveFilters(activeDashboardFilters) && hasAny(ql, ['current', 'active', 'this slice', 'this view', 'filtered'])))) {
     const snap = computeFilteredSnapshot(f);
     const scope = formatFilterSummaryParts(f).join(' • ');
     const monthly = getFilteredMonthly(f);
@@ -1246,7 +1256,21 @@ export function answerDataQuestion(
     };
   }
 
-  // 22. Total Spend / Category Share / Po Count fallback
+  // 22. Monthly / Multi-year Trend Fallback or Total Spend / Category Share / Po Count fallback
+  if (hasAny(ql, ['monthly', 'trend', 'timeline', 'month by month'])) {
+    const peakM = [...DATA.monthlySeries].sort((a, b) => b.spendCr - a.spendCr)[0];
+    const lowOtif = [...DATA.monthlySeries].sort((a, b) => a.otifPct - b.otifPct)[0];
+    return {
+      text: `**Monthly Trend Summary (36 Months: 2024-01 to 2026-12):**\n• **Peak Spend Month:** **${peakM.ym}** at **${formatCr(peakM.spendCr)}** (**${peakM.otifPct}% OTIF**).\n• **Lowest OTIF Month:** **${lowOtif.ym}** dropped to **${lowOtif.otifPct}% OTIF** (Monsoon).\n• Use the **Month** & **Year** selectors in the top filter bar to inspect any exact month.`,
+      speechText: `Across 36 months from January 2024 to December 2026, peak spend occurred in ${peakM.ym} at ${peakM.spendCr} crore rupees, while lowest OTIF was ${lowOtif.ym} at ${lowOtif.otifPct} percent.`,
+      metrics: [
+        { label: 'Peak Month', value: `${peakM.ym} (${formatCr(peakM.spendCr)})` },
+        { label: 'Lowest OTIF Month', value: `${lowOtif.ym} (${lowOtif.otifPct}%)`, tone: 'bad' },
+      ],
+      suggestedTab: { tab: 'overview', label: 'Inspect Monthly Trend' },
+    };
+  }
+
   if (metric === 'spend' || metric === 'poCount' || hasWord(ql, ['category', 'categories'])) {
     const topCats = DATA.categories.slice(0, 5);
     return {

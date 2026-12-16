@@ -19,7 +19,7 @@ import {
   Layers,
 } from 'lucide-react';
 import { answerDataQuestion, type AssistantAnswer } from '../utils/aiQueryEngine';
-import { ensureDetailDataLoaded, formatFilterSummaryParts, hasActiveFilters } from '../data/dataService';
+import { ensureDateDataLoaded, ensureDetailDataLoaded, formatFilterSummaryParts, hasActiveFilters, hasDateRange } from '../data/dataService';
 import { buildVideoPresentation, type VideoPresentation } from '../utils/presentationEngine';
 import {
   HAS_LOCAL_SPEECH_BACKEND,
@@ -206,6 +206,9 @@ export const AssistantWidget: React.FC<AssistantWidgetProps> = ({
     format: 'chat' | 'voice' | 'presentation' | 'all',
   ) => {
     await ensureDetailDataLoaded();
+    if (/\b202[4-6]-\d{2}-\d{2}\b/.test(queryText) || hasDateRange(filters)) {
+      await ensureDateDataLoaded();
+    }
     const answer = answerDataQuestion(queryText, filters);
 
     setMessages((prev) =>
@@ -246,6 +249,9 @@ export const AssistantWidget: React.FC<AssistantWidgetProps> = ({
     const trimmed = queryText.trim();
     if (!trimmed) return;
     await ensureDetailDataLoaded();
+    if (/\b202[4-6]-\d{2}-\d{2}\b/.test(trimmed) || hasDateRange(filters)) {
+      await ensureDateDataLoaded();
+    }
 
     const now = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const userMsgId = `${Date.now()}-u`;
