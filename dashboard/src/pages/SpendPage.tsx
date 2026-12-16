@@ -48,7 +48,8 @@ interface SpendPageProps {
 
 export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
   const [exceptionTab, setExceptionTab] = useState<'ppv' | 'emergency'>('ppv');
-  const [paretoMode, setParetoMode] = useState<'line' | 'bar'>('line');
+  const [paretoMode, setParetoMode] = useState<'line' | 'bar'>('bar');
+  const [showAllCats, setShowAllCats] = useState(false);
   const snap = computeFilteredSnapshot(filters);
   const categories = snap.categories;
   const paretoData = getFilteredParetoVendors(filters);
@@ -111,19 +112,34 @@ export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
         </div>
       </div>
 
-      {/* Category Spend & PPV Charts */}
+      {/* Category Spend & Overpayment Bar Charts (Spacious Top 6 by default) */}
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <span className="text-xs font-semibold" style={{ color: 'var(--text-muted)' }}>
+          Showing {showAllCats ? `all ${categories.length}` : `Top ${Math.min(6, categories.length)}`} categories (clean thick bars)
+        </span>
+        {categories.length > 6 && (
+          <button
+            onClick={() => setShowAllCats((v) => !v)}
+            className="text-xs font-semibold px-3 py-1 rounded-lg surface-elevated border hover:border-sky-500/40 cursor-pointer"
+            style={{ borderColor: 'var(--border-subtle)' }}
+          >
+            {showAllCats ? 'Show Top 6 Only' : `Show All ${categories.length} Categories`}
+          </button>
+        )}
+      </div>
+
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         <div className="surface-card rounded-2xl p-5">
           <div className="flex items-center justify-between mb-3">
             <div>
-              <h2 className="font-display text-base font-bold">Spend (₹ Cr) by BOQ Category</h2>
-              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Filtered across {categories.length} active construction categories</p>
+              <h2 className="font-display text-base font-bold">Total Spend by Material Category (₹ Cr)</h2>
+              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Where the money goes — longer bar means higher spend</p>
             </div>
             <Layers className="h-4 w-4 text-sky-500" />
           </div>
-          <div className="h-80">
+          <div className={showAllCats ? 'h-80' : 'h-64'}>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={categories} layout="vertical" margin={{ left: 6, right: 54 }}>
+              <BarChart data={showAllCats ? categories : categories.slice(0, 6)} layout="vertical" margin={{ left: 6, right: 54 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
                 <XAxis type="number" tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} unit=" Cr" />
                 <YAxis
@@ -142,8 +158,8 @@ export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
                     fontSize: 12,
                   }}
                 />
-                <Bar dataKey="spendCr" name="PO Spend (₹ Cr)" fill="#38bdf8" radius={[0, 6, 6, 0]} isAnimationActive={false}>
-                  <LabelList dataKey="spendCr" position="right" formatter={(v: number) => `₹${v}`} style={{ fontSize: 10, fontWeight: 700, fill: 'var(--text-primary)' }} />
+                <Bar dataKey="spendCr" name="PO Spend (₹ Cr)" fill="#38bdf8" barSize={22} radius={[0, 6, 6, 0]} isAnimationActive={false}>
+                  <LabelList dataKey="spendCr" position="right" formatter={(v: number) => `₹${v}`} style={{ fontSize: 11, fontWeight: 700, fill: 'var(--text-primary)' }} />
                 </Bar>
               </BarChart>
             </ResponsiveContainer>
@@ -153,14 +169,18 @@ export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
         <div className="surface-card rounded-2xl p-5">
           <div className="flex items-center justify-between mb-3">
             <div>
-              <h2 className="font-display text-base font-bold">Price Variance Leakage (PPV ₹ Cr) by Category</h2>
-              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Positive PPV = Overpaid above Contract Rate Card (FR-01)</p>
+              <h2 className="font-display text-base font-bold">Extra Money Overpaid Above Contract (₹ Cr)</h2>
+              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Red bars = highest price overpayment above agreed rates</p>
             </div>
             <Flame className="h-4 w-4 text-rose-500" />
           </div>
-          <div className="h-80">
+          <div className={showAllCats ? 'h-80' : 'h-64'}>
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={[...categories].sort((a, b) => b.ppvCr - a.ppvCr)} layout="vertical" margin={{ left: 6, right: 54 }}>
+              <BarChart
+                data={[...categories].sort((a, b) => b.ppvCr - a.ppvCr).slice(0, showAllCats ? categories.length : 6)}
+                layout="vertical"
+                margin={{ left: 6, right: 54 }}
+              >
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
                 <XAxis type="number" tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} unit=" Cr" />
                 <YAxis
@@ -179,10 +199,11 @@ export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
                     fontSize: 12,
                   }}
                 />
-                <Bar dataKey="ppvCr" name="PPV Leakage (₹ Cr)" radius={[0, 6, 6, 0]} isAnimationActive={false}>
-                  <LabelList dataKey="ppvCr" position="right" formatter={(v: number) => `${v > 0 ? '+' : ''}₹${v}`} style={{ fontSize: 10, fontWeight: 700, fill: 'var(--text-primary)' }} />
+                <Bar dataKey="ppvCr" name="Overpaid Amount (₹ Cr)" barSize={22} radius={[0, 6, 6, 0]} isAnimationActive={false}>
+                  <LabelList dataKey="ppvCr" position="right" formatter={(v: number) => `${v > 0 ? '+' : ''}₹${v}`} style={{ fontSize: 11, fontWeight: 700, fill: 'var(--text-primary)' }} />
                   {[...categories]
                     .sort((a, b) => b.ppvCr - a.ppvCr)
+                    .slice(0, showAllCats ? categories.length : 6)
                     .map((entry, idx) => (
                       <Cell key={idx} fill={entry.ppvCr > 1.5 ? '#f43f5e' : entry.ppvCr > 0 ? '#f59e0b' : '#10b981'} />
                     ))}
@@ -198,9 +219,9 @@ export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
         <div className="surface-card rounded-2xl p-5 xl:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
-              <h2 className="font-display text-base font-bold">Pareto 80/20 Vendor Spend Concentration ({filteredVendors.length} Matching Vendors)</h2>
+              <h2 className="font-display text-base font-bold">Top Vendors Share of Spend ({filteredVendors.length} Vendors)</h2>
               <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                Top {top20Cnt} vendors (20% of slice) account for {hasActiveFilters(filters) ? sliceTop20Share : DATA.controlTotals.top20SpendSharePct}% of filtered vendor spend
+                Top {top20Cnt} suppliers alone account for {hasActiveFilters(filters) ? sliceTop20Share : DATA.controlTotals.top20SpendSharePct}% of total spend
               </p>
             </div>
             <div className="inline-flex p-0.5 rounded-lg border text-[11px]" style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-input)' }}>

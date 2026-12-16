@@ -103,9 +103,9 @@ export const FinancePage: React.FC<FinancePageProps> = ({ filters }) => {
       {/* Ageing Buckets & Discrepancy Reasons */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         <div className="surface-card rounded-2xl p-5">
-          <h2 className="font-display text-base font-bold">AP Ageing Buckets (Open Payables & MSME Share)</h2>
+          <h2 className="font-display text-base font-bold">Unpaid Bills by Overdue Days</h2>
           <p className="text-xs mb-4" style={{ color: 'var(--text-muted)' }}>
-            Filtered unpaid balances across Not Due and 1–90+ Days Overdue buckets
+            Blue = All unpaid bills • Red = Small MSME vendor bills overdue (45-day legal limit)
           </p>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
@@ -139,9 +139,9 @@ export const FinancePage: React.FC<FinancePageProps> = ({ filters }) => {
         </div>
 
         <div className="surface-card rounded-2xl p-5">
-          <h2 className="font-display text-base font-bold">3-Way Match Discrepancy Breakdown (FR-04)</h2>
+          <h2 className="font-display text-base font-bold">Why Invoices Are Stuck or Disputed</h2>
           <p className="text-xs mb-4" style={{ color: 'var(--text-muted)' }}>
-            {snap.kpis[10]?.display} of filtered invoices flagged — root causes blocking automated settlement
+            {snap.kpis[10]?.display} of bills have errors delaying vendor payments
           </p>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">

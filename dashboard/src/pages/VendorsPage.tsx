@@ -125,9 +125,9 @@ export const VendorsPage: React.FC<VendorsPageProps> = ({ filters }) => {
       <div className="surface-card rounded-2xl p-5">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
-            <h2 className="font-display text-base font-bold">Material Rejection & Defect Root Causes (FR-04 / QA Gate)</h2>
+            <h2 className="font-display text-base font-bold">Why Materials Were Rejected at Site</h2>
             <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-              Rejected units across {snap.poCount.toLocaleString('en-IN')} filtered POs (Rejection rate: {snap.rejRatePct}%)
+              Top defect causes across {snap.poCount.toLocaleString('en-IN')} orders (Rejection rate: {snap.rejRatePct}%)
             </p>
           </div>
         </div>

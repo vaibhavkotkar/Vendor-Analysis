@@ -105,7 +105,7 @@ export const AdvancedAnalyticsPage: React.FC<AdvancedAnalyticsPageProps> = ({ fi
 
   const filteredPriceCategories = useMemo(() => {
     if (filters.category !== 'ALL') return DATA.categories.filter((c) => c.category === filters.category);
-    return DATA.categories.slice(0, 5);
+    return DATA.categories.slice(0, 2);
   }, [filters.category]);
 
   const priceLineSeries = useMemo(() => {
@@ -116,6 +116,8 @@ export const AdvancedAnalyticsPage: React.FC<AdvancedAnalyticsPageProps> = ({ fi
     ] as const;
     return years.map((y) => {
       const point: Record<string, string | number> = { year: y.year };
+      const allCats = DATA.categories;
+      point['Overall Average'] = Number((allCats.reduce((s, c) => s + c[y.key], 0) / allCats.length).toFixed(2));
       filteredPriceCategories.forEach((c) => {
         point[c.category] = c[y.key];
       });
@@ -364,9 +366,9 @@ export const AdvancedAnalyticsPage: React.FC<AdvancedAnalyticsPageProps> = ({ fi
             <div>
               <h2 className="font-display text-base font-bold flex items-center gap-1.5">
                 <TrendingUp className="h-4 w-4 text-amber-500" />
-                Category Price Index Line Chart (2024 → 2026)
+                Material Price Trend Line Chart (2024 → 2026)
               </h2>
-              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Actual / Contract unit price ratio indexed to 100 across top categories</p>
+              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>How much prices rose vs 100 baseline (Top categories vs Overall Average)</p>
             </div>
           </div>
           <div className="h-72">
@@ -374,7 +376,7 @@ export const AdvancedAnalyticsPage: React.FC<AdvancedAnalyticsPageProps> = ({ fi
               <LineChart data={priceLineSeries}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
                 <XAxis dataKey="year" tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} />
-                <YAxis domain={[97, 106]} tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} />
+                <YAxis domain={[98, 105]} tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} />
                 <Tooltip
                   contentStyle={{
                     backgroundColor: 'var(--bg-card)',
@@ -386,13 +388,23 @@ export const AdvancedAnalyticsPage: React.FC<AdvancedAnalyticsPageProps> = ({ fi
                 />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
                 <ReferenceLine y={100} stroke="#94a3b8" strokeDasharray="4 4" label={{ value: 'Contract Base = 100', position: 'insideBottomRight', fill: '#94a3b8', fontSize: 10 }} />
-                {filteredPriceCategories.slice(0, 4).map((c, idx) => (
+                <Line
+                  type="monotone"
+                  dataKey="Overall Average"
+                  name="Overall Avg"
+                  stroke="#94a3b8"
+                  strokeDasharray="4 2"
+                  strokeWidth={2}
+                  dot={{ r: 3 }}
+                  isAnimationActive={false}
+                />
+                {filteredPriceCategories.map((c, idx) => (
                   <Line
                     key={c.category}
                     type="monotone"
                     dataKey={c.category}
                     name={c.category.split(' ')[0].replace(',', '')}
-                    stroke={['#0ea5e9', '#f59e0b', '#10b981', '#8b5cf6', '#f43f5e'][idx % 5]}
+                    stroke={['#0ea5e9', '#f59e0b'][idx % 2]}
                     strokeWidth={2.5}
                     dot={{ r: 4 }}
                     isAnimationActive={false}

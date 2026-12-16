@@ -10,7 +10,6 @@ import {
   BarChart,
   Bar,
   Cell,
-  Legend,
   LabelList,
   ReferenceLine,
 } from 'recharts';
@@ -49,7 +48,7 @@ const PILLARS: ('Spend & Cost' | 'Vendor & Supply' | 'AP & Cash Flow' | 'Risk & 
 ];
 
 export const OverviewPage: React.FC<OverviewPageProps> = ({ filters, onNavigate }) => {
-  const [trendMode, setTrendMode] = useState<'spend' | 'otif'>('spend');
+  const [trendMode, setTrendMode] = useState<'spend' | 'emerg' | 'otif'>('spend');
   const ct = DATA.controlTotals;
   const monthly = getFilteredMonthly(filters);
   const snap = computeFilteredSnapshot(filters);
@@ -224,20 +223,26 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ filters, onNavigate 
         </div>
       )}
 
-      {/* Primary Charts Row: Simple Line Chart + Bar Chart */}
+      {/* Primary Charts Row: Ultra-Simple Line Chart + Bar Chart */}
       <section className="grid grid-cols-1 xl:grid-cols-3 gap-5">
-        {/* Clean Line Chart: Spend or OTIF % */}
+        {/* Clean Single-Line Chart */}
         <div className="surface-card rounded-2xl p-5 xl:col-span-2">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
             <div>
-              <div className="text-[10px] font-bold uppercase tracking-widest text-sky-500 mb-0.5">Line Chart • Time-Series</div>
+              <div className="text-[10px] font-bold uppercase tracking-widest text-sky-500 mb-0.5">Simple Line Chart</div>
               <h2 className="font-display text-base font-bold">
-                {trendMode === 'spend' ? 'PO Spend vs Emergency Spend Trend (₹ Cr)' : 'On-Time In-Full (OTIF %) Delivery Trend'}
+                {trendMode === 'spend'
+                  ? 'Monthly Total Spend (₹ Cr)'
+                  : trendMode === 'emerg'
+                    ? 'Monthly Urgent / Emergency Spend (₹ Cr)'
+                    : 'On-Time Delivery Rate (%)'}
               </h2>
               <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
                 {trendMode === 'spend'
-                  ? 'Monthly/daily purchase order spend trajectory alongside unplanned emergency spend'
-                  : 'Monthly OTIF % performance across 2024–2026 (dips reflect Jun–Sep monsoon months)'}
+                  ? 'Total purchase order value each month across 2024–2026'
+                  : trendMode === 'emerg'
+                    ? 'Unplanned urgent orders paying higher prices each month'
+                    : 'Higher is better • Dips during Jun–Sep monsoon rains (Goal: 85%)'}
               </p>
             </div>
             <div className="flex items-center gap-2">
@@ -246,20 +251,26 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ filters, onNavigate 
                   onClick={() => setTrendMode('spend')}
                   className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer transition ${trendMode === 'spend' ? 'bg-sky-500 text-white' : 'opacity-75'}`}
                 >
-                  Spend Line
+                  Total Spend
+                </button>
+                <button
+                  onClick={() => setTrendMode('emerg')}
+                  className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer transition ${trendMode === 'emerg' ? 'bg-amber-500 text-white' : 'opacity-75'}`}
+                >
+                  Urgent Spend
                 </button>
                 <button
                   onClick={() => setTrendMode('otif')}
                   className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer transition ${trendMode === 'otif' ? 'bg-emerald-500 text-white' : 'opacity-75'}`}
                 >
-                  OTIF % Line
+                  On-Time %
                 </button>
               </div>
               <button
                 onClick={() => onNavigate('spend')}
                 className="inline-flex items-center gap-1 text-xs font-semibold px-3 py-1.5 rounded-lg surface-elevated hover:border-sky-500/40 cursor-pointer"
               >
-                Drilldown <ArrowUpRight className="h-3.5 w-3.5" />
+                Details <ArrowUpRight className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>
@@ -267,10 +278,10 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ filters, onNavigate 
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={monthly}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
-                <XAxis dataKey="ym" tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} minTickGap={24} />
+                <XAxis dataKey="ym" tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} minTickGap={28} />
                 <YAxis
                   tick={{ fontSize: 11, fill: 'var(--chart-tick)' }}
-                  domain={trendMode === 'otif' ? [35, 95] : ['auto', 'auto']}
+                  domain={trendMode === 'otif' ? [40, 95] : ['auto', 'auto']}
                   unit={trendMode === 'otif' ? '%' : ' Cr'}
                 />
                 <Tooltip
@@ -282,40 +293,40 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ filters, onNavigate 
                     fontSize: 12,
                   }}
                 />
-                <Legend />
                 {trendMode === 'otif' && (
-                  <ReferenceLine y={85} stroke="#10b981" strokeDasharray="4 4" label={{ value: 'Target 85%', position: 'insideTopRight', fill: '#10b981', fontSize: 10 }} />
+                  <ReferenceLine y={85} stroke="#10b981" strokeDasharray="4 4" label={{ value: 'Goal: 85%', position: 'insideTopRight', fill: '#10b981', fontSize: 10 }} />
                 )}
-                {trendMode === 'spend' ? (
-                  <>
-                    <Line type="monotone" dataKey="spendCr" name="PO Spend (₹ Cr)" stroke="#0ea5e9" strokeWidth={2.5} dot={false} isAnimationActive={false} />
-                    <Line type="monotone" dataKey="emergSpendCr" name="Emergency Spend (₹ Cr)" stroke="#f59e0b" strokeWidth={2} dot={false} isAnimationActive={false} />
-                  </>
-                ) : (
-                  <Line type="monotone" dataKey="otifPct" name="OTIF Delivery %" stroke="#10b981" strokeWidth={2.5} dot={{ r: 2 }} isAnimationActive={false} />
+                {trendMode === 'spend' && (
+                  <Line type="monotone" dataKey="spendCr" name="Monthly Spend (₹ Cr)" stroke="#0ea5e9" strokeWidth={2.5} dot={false} isAnimationActive={false} />
+                )}
+                {trendMode === 'emerg' && (
+                  <Line type="monotone" dataKey="emergSpendCr" name="Urgent Spend (₹ Cr)" stroke="#f59e0b" strokeWidth={2.5} dot={false} isAnimationActive={false} />
+                )}
+                {trendMode === 'otif' && (
+                  <Line type="monotone" dataKey="otifPct" name="On-Time Delivery %" stroke="#10b981" strokeWidth={2.5} dot={false} isAnimationActive={false} />
                 )}
               </LineChart>
             </ResponsiveContainer>
           </div>
         </div>
 
-        {/* Tier Reliability vs Spend Share */}
+        {/* Clean Tier OTIF Bar Chart */}
         <div className="surface-card rounded-2xl p-5 flex flex-col justify-between">
           <div>
-            <div className="text-[10px] font-bold uppercase tracking-widest text-amber-500 mb-0.5">Supplier Stratification</div>
-            <h2 className="font-display text-base font-bold">Vendor Tier OTIF Performance</h2>
+            <div className="text-[10px] font-bold uppercase tracking-widest text-amber-500 mb-0.5">Simple Bar Chart</div>
+            <h2 className="font-display text-base font-bold">On-Time Delivery by Vendor Tier</h2>
             <p className="text-xs mb-4" style={{ color: 'var(--text-muted)' }}>
-              Strategic Tier-1 reliability vs Tier-4 ad-hoc tail risk
+              Tier-1 suppliers deliver on time much more often than Tier-4
             </p>
             <div className="h-52">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={snap.tiers} layout="vertical" margin={{ left: 4, right: 42 }}>
+                <BarChart data={snap.tiers} layout="vertical" margin={{ left: 4, right: 44 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
                   <XAxis type="number" domain={[0, 100]} tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} unit="%" />
                   <YAxis
                     type="category"
                     dataKey="tier"
-                    width={70}
+                    width={64}
                     tick={{ fontSize: 11, fill: 'var(--chart-tick)' }}
                     tickFormatter={(v: string) => v.split(' ')[0]}
                   />
@@ -328,7 +339,7 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ filters, onNavigate 
                       fontSize: 12,
                     }}
                   />
-                  <Bar dataKey="otifPct" name="OTIF %" radius={[0, 6, 6, 0]} isAnimationActive={false}>
+                  <Bar dataKey="otifPct" name="On-Time %" barSize={24} radius={[0, 6, 6, 0]} isAnimationActive={false}>
                     <LabelList dataKey="otifPct" position="right" formatter={(v: number) => `${v}%`} style={{ fontSize: 11, fontWeight: 700, fill: 'var(--text-primary)' }} />
                     {snap.tiers.map((_, idx) => (
                       <Cell key={idx} fill={['#10b981', '#0ea5e9', '#f59e0b', '#f43f5e'][idx % 4]} />

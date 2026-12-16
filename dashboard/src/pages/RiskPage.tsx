@@ -53,16 +53,16 @@ export const RiskPage: React.FC<RiskPageProps> = ({ filters }) => {
             <div className="flex items-center gap-2">
               <CloudRain className="h-5 w-5 text-sky-500" />
               <div>
-                <h2 className="font-display text-base font-bold">Monsoon (Jun–Sep) vs Non-Monsoon Delay Days by Category</h2>
+                <h2 className="font-display text-base font-bold">Rainy Season (Jun–Sep) vs Normal Delivery Delay</h2>
                 <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                  Delay probability rises from {snap.nonMonsoonDelayProbPct}% to {snap.monsoonDelayProbPct}% during monsoon • Monsoon OTIF: {snap.monsoonOtifPct}%
+                  Delay chance jumps from {snap.nonMonsoonDelayProbPct}% to {snap.monsoonDelayProbPct}% during monsoon rains (Top 5 Categories)
                 </p>
               </div>
             </div>
           </div>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={snap.categories.slice(0, 6)} margin={{ top: 18 }}>
+              <BarChart data={snap.categories.slice(0, 5)} margin={{ top: 18 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
                 <XAxis
                   dataKey="category"
@@ -95,7 +95,7 @@ export const RiskPage: React.FC<RiskPageProps> = ({ filters }) => {
           <div>
             <div className="flex items-center gap-2 mb-1">
               <HardHat className="h-4 w-4 text-amber-500" />
-              <h2 className="font-display text-base font-bold">Site Audit Outcomes ({snap.auditCount.toLocaleString('en-IN')})</h2>
+              <h2 className="font-display text-base font-bold">Site Safety & Quality Audit Results ({snap.auditCount.toLocaleString('en-IN')})</h2>
             </div>
             <p className="text-xs mb-2" style={{ color: 'var(--text-muted)' }}>
               Avg Score: {snap.avgAuditScore}/100 • Total Incidents: {snap.totalIncidents}
