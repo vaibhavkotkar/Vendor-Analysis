@@ -32,6 +32,7 @@ import {
 
 interface PresentationPlayerProps {
   presentation: VideoPresentation | null;
+  isMobileView?: boolean;
   onClose: () => void;
   onApplyScene: (
     tab: NavTab,
@@ -45,6 +46,7 @@ type SnapCorner = 'br' | 'bl' | 'tr' | 'tl';
 
 export const PresentationPlayer: React.FC<PresentationPlayerProps> = ({
   presentation,
+  isMobileView = false,
   onClose,
   onApplyScene,
   voiceURI,
@@ -277,18 +279,26 @@ export const PresentationPlayer: React.FC<PresentationPlayerProps> = ({
 
   const cornerClass =
     snapCorner === 'br'
-      ? 'bottom-20 right-5'
+      ? isMobileView
+        ? 'bottom-20 right-3'
+        : 'bottom-20 right-5'
       : snapCorner === 'bl'
-        ? 'bottom-5 left-5 lg:left-68'
+        ? isMobileView
+          ? 'bottom-20 left-3'
+          : 'bottom-5 left-5 lg:left-68'
         : snapCorner === 'tr'
-          ? 'top-16 right-5'
-          : 'top-16 left-5 lg:left-68';
+          ? 'top-16 right-3 sm:right-5'
+          : isMobileView
+            ? 'top-16 left-3'
+            : 'top-16 left-5 lg:left-68';
 
   const cardWidthClass = expanded
     ? 'w-full max-w-4xl max-h-full'
-    : compactBar
-      ? 'w-[calc(100vw-2rem)] sm:w-[370px]'
-      : 'w-[calc(100vw-2rem)] sm:w-[420px]';
+    : isMobileView
+      ? 'w-[calc(100vw-1.5rem)] max-w-[395px]'
+      : compactBar
+        ? 'w-[calc(100vw-2rem)] sm:w-[370px]'
+        : 'w-[calc(100vw-2rem)] sm:w-[420px]';
 
   return (
     <div
