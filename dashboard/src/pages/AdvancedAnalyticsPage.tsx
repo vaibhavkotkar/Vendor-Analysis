@@ -1,15 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ResponsiveContainer,
-  ScatterChart,
-  Scatter,
   XAxis,
   YAxis,
-  ZAxis,
   CartesianGrid,
   Tooltip,
-  BarChart,
-  Bar,
+  LineChart,
+  Line,
   Legend,
 } from 'recharts';
 import { BrainCircuit, Calculator, TrendingUp, AlertTriangle, CheckCircle2, Sparkles } from 'lucide-react';
@@ -107,18 +104,61 @@ export const AdvancedAnalyticsPage: React.FC<AdvancedAnalyticsPageProps> = ({ fi
 
   const filteredPriceCategories = useMemo(() => {
     if (filters.category !== 'ALL') return DATA.categories.filter((c) => c.category === filters.category);
-    return DATA.categories.slice(0, 7);
+    return DATA.categories.slice(0, 5);
   }, [filters.category]);
 
-  const scatterVendors = useMemo(() => {
-    return getFilteredVendors(filters).map((v) => ({
-      name: v.name,
-      id: v.id,
-      spendCr: v.spendCr,
-      compositeScore: v.compositeScore,
-      otifPct: v.otifPct,
-      tier: v.tier,
-    }));
+  const priceLineSeries = useMemo(() => {
+    const years = [
+      { key: 'priceIndex2024', year: '2024' },
+      { key: 'priceIndex2025', year: '2025' },
+      { key: 'priceIndex2026', year: '2026' },
+    ] as const;
+    return years.map((y) => {
+      const point: Record<string, string | number> = { year: y.year };
+      filteredPriceCategories.forEach((c) => {
+        point[c.category] = c[y.key];
+      });
+      return point;
+    });
+  }, [filteredPriceCategories]);
+
+  const riskMatrixQuadrants = useMemo(() => {
+    const vendors = getFilteredVendors(filters);
+    const buildCell = (title: string, subtitle: string, list: typeof vendors, badgeTone: string) => ({
+      title,
+      subtitle,
+      count: list.length,
+      spendCr: Number(list.reduce((s, v) => s + v.spendCr, 0).toFixed(2)),
+      avgOtif: list.length > 0 ? Number((list.reduce((s, v) => s + v.otifPct, 0) / list.length).toFixed(1)) : 0,
+      topNames: list.slice(0, 2).map((v) => v.name),
+      badgeTone,
+    });
+    return [
+      buildCell(
+        'Critical High-Spend Risk',
+        'Spend ≥ ₹8 Cr & Score < 75',
+        vendors.filter((v) => v.spendCr >= 8 && v.compositeScore < 75),
+        'bg-rose-500/10 border-rose-500/30 text-rose-500',
+      ),
+      buildCell(
+        'Strategic Core Partners',
+        'Spend ≥ ₹8 Cr & Score ≥ 75',
+        vendors.filter((v) => v.spendCr >= 8 && v.compositeScore >= 75),
+        'bg-emerald-500/10 border-emerald-500/30 text-emerald-500',
+      ),
+      buildCell(
+        'Tail Consolidation Targets',
+        'Spend < ₹8 Cr & Score < 75',
+        vendors.filter((v) => v.spendCr < 8 && v.compositeScore < 75),
+        'bg-amber-500/10 border-amber-500/30 text-amber-500',
+      ),
+      buildCell(
+        'Reliable Niche Suppliers',
+        'Spend < ₹8 Cr & Score ≥ 75',
+        vendors.filter((v) => v.spendCr < 8 && v.compositeScore >= 75),
+        'bg-sky-500/10 border-sky-500/30 text-sky-500',
+      ),
+    ];
   }, [filters]);
 
   return (
@@ -289,33 +329,32 @@ export const AdvancedAnalyticsPage: React.FC<AdvancedAnalyticsPageProps> = ({ fi
         </div>
       </div>
 
-      {/* Tool 3 & 4: Vendor Exposure Scatter Matrix + Commodity Inflation Forecaster */}
+      {/* Tool 3 & 4: Vendor Spend x Score 2x2 Matrix + Commodity Price Line Chart */}
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         <div className="surface-card rounded-2xl p-5">
-          <h2 className="font-display text-base font-bold">Vendor Spend Exposure vs Composite Performance Matrix</h2>
+          <h2 className="font-display text-base font-bold">Vendor Spend × Performance 2×2 Matrix</h2>
           <p className="text-xs mb-3" style={{ color: 'var(--text-muted)' }}>
-            Bottom-right quadrant (High Spend + Low Score &lt;65) highlights urgent supplier intervention targets
+            Simple 4-quadrant matrix segmenting suppliers by Spend Exposure (₹8 Cr threshold) and Composite Score (75 threshold)
           </p>
-          <div className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <ScatterChart margin={{ top: 10, right: 20, bottom: 10, left: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
-                <XAxis type="number" dataKey="spendCr" name="Spend" unit=" Cr" tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} />
-                <YAxis type="number" dataKey="compositeScore" name="Composite Score" domain={[40, 95]} tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} />
-                <ZAxis type="number" dataKey="otifPct" range={[40, 220]} name="OTIF %" />
-                <Tooltip
-                  cursor={{ strokeDasharray: '3 3' }}
-                  contentStyle={{
-                    backgroundColor: 'var(--bg-card)',
-                    borderColor: 'var(--border-strong)',
-                    borderRadius: 12,
-                    color: 'var(--text-primary)',
-                    fontSize: 12,
-                  }}
-                />
-                <Scatter name="Vendors" data={scatterVendors} fill="#38bdf8" fillOpacity={0.75} isAnimationActive={false} />
-              </ScatterChart>
-            </ResponsiveContainer>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {riskMatrixQuadrants.map((q) => (
+              <div key={q.title} className={`rounded-xl p-3.5 border ${q.badgeTone.split(' ').slice(0, 2).join(' ')}`}>
+                <div className={`text-xs font-bold ${q.badgeTone.split(' ')[2]}`}>{q.title}</div>
+                <div className="text-[11px] mb-2" style={{ color: 'var(--text-muted)' }}>{q.subtitle}</div>
+                <div className="flex items-baseline justify-between font-mono-num">
+                  <span className="text-lg font-extrabold">{q.count} Vendors</span>
+                  <span className="text-xs font-bold">{formatCr(q.spendCr)}</span>
+                </div>
+                <div className="text-[11px] mt-1" style={{ color: 'var(--text-secondary)' }}>
+                  Avg OTIF: <span className="font-mono-num font-semibold">{q.avgOtif}%</span>
+                </div>
+                {q.topNames.length > 0 && (
+                  <div className="text-[10px] mt-1.5 truncate" style={{ color: 'var(--text-muted)' }}>
+                    e.g. {q.topNames.join(', ')}
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
         </div>
 
@@ -324,21 +363,17 @@ export const AdvancedAnalyticsPage: React.FC<AdvancedAnalyticsPageProps> = ({ fi
             <div>
               <h2 className="font-display text-base font-bold flex items-center gap-1.5">
                 <TrendingUp className="h-4 w-4 text-amber-500" />
-                Category Price Index Trajectory (2024 → 2026)
+                Category Price Index Line Chart (2024 → 2026)
               </h2>
-              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Actual / Contract unit price ratio indexed to 100</p>
+              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>Actual / Contract unit price ratio indexed to 100 across top categories</p>
             </div>
           </div>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={filteredPriceCategories}>
+              <LineChart data={priceLineSeries}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
-                <XAxis
-                  dataKey="category"
-                  tick={{ fontSize: 10, fill: 'var(--chart-tick)' }}
-                  tickFormatter={(v: string) => v.split(' ')[0].replace(',', '')}
-                />
-                <YAxis domain={[95, 108]} tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} />
+                <XAxis dataKey="year" tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} />
+                <YAxis domain={[97, 106]} tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} />
                 <Tooltip
                   contentStyle={{
                     backgroundColor: 'var(--bg-card)',
@@ -348,11 +383,20 @@ export const AdvancedAnalyticsPage: React.FC<AdvancedAnalyticsPageProps> = ({ fi
                     fontSize: 12,
                   }}
                 />
-                <Legend />
-                <Bar dataKey="priceIndex2024" name="2024 Index" fill="#94a3b8" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-                <Bar dataKey="priceIndex2025" name="2025 Index" fill="#38bdf8" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-                <Bar dataKey="priceIndex2026" name="2026 Index" fill="#f59e0b" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-              </BarChart>
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+                {filteredPriceCategories.map((c, idx) => (
+                  <Line
+                    key={c.category}
+                    type="monotone"
+                    dataKey={c.category}
+                    name={c.category.split(' ')[0].replace(',', '')}
+                    stroke={['#0ea5e9', '#f59e0b', '#10b981', '#8b5cf6', '#f43f5e'][idx % 5]}
+                    strokeWidth={2.5}
+                    dot={{ r: 4 }}
+                    isAnimationActive={false}
+                  />
+                ))}
+              </LineChart>
             </ResponsiveContainer>
           </div>
         </div>
