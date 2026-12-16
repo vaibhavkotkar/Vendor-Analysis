@@ -372,7 +372,10 @@ export const OverviewPage: React.FC<OverviewPageProps> = ({ filters, onNavigate 
               </tr>
             </thead>
             <tbody>
-              {DATA.regions.map((reg) => (
+              {(filters.region === 'ALL'
+                ? DATA.regions
+                : DATA.regions.filter((r) => r.region === filters.region)
+              ).map((reg) => (
                 <tr key={reg.region} className="border-b last:border-b-0" style={{ borderColor: 'var(--border-subtle)' }}>
                   <td className="py-2.5 pr-3 font-bold">{reg.region} Region</td>
                   <td className="py-2.5 px-3 font-mono-num">{reg.poCount.toLocaleString('en-IN')}</td>
