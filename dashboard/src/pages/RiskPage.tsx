@@ -8,8 +8,6 @@ import {
   CartesianGrid,
   Tooltip,
   Legend,
-  PieChart,
-  Pie,
   Cell,
 } from 'recharts';
 import { CloudRain, HardHat, Search, ShieldAlert } from 'lucide-react';
@@ -99,20 +97,16 @@ export const RiskPage: React.FC<RiskPageProps> = ({ filters }) => {
             </p>
             <div className="h-48">
               <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={auditOutcomes}
-                    dataKey="count"
-                    nameKey="outcome"
-                    innerRadius={45}
-                    outerRadius={75}
-                    paddingAngle={3}
-                    isAnimationActive={false}
-                  >
-                    {auditOutcomes.map((_, i) => (
-                      <Cell key={i} fill={['#10b981', '#f59e0b', '#f43f5e'][i % 3]} />
-                    ))}
-                  </Pie>
+                <BarChart data={auditOutcomes} layout="vertical" margin={{ left: 6, right: 16 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                  <XAxis type="number" tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} />
+                  <YAxis
+                    type="category"
+                    dataKey="outcome"
+                    width={125}
+                    tick={{ fontSize: 10, fill: 'var(--chart-tick)' }}
+                    tickFormatter={(v: string) => v.split(' - ')[0]}
+                  />
                   <Tooltip
                     contentStyle={{
                       backgroundColor: 'var(--bg-card)',
@@ -122,7 +116,12 @@ export const RiskPage: React.FC<RiskPageProps> = ({ filters }) => {
                       fontSize: 12,
                     }}
                   />
-                </PieChart>
+                  <Bar dataKey="count" name="Audits" radius={[0, 6, 6, 0]} isAnimationActive={false}>
+                    {auditOutcomes.map((_, i) => (
+                      <Cell key={i} fill={['#10b981', '#f59e0b', '#f43f5e'][i % 3]} />
+                    ))}
+                  </Bar>
+                </BarChart>
               </ResponsiveContainer>
             </div>
           </div>

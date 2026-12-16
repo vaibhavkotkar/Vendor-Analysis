@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import {
   ResponsiveContainer,
-  ComposedChart,
+  LineChart,
   BarChart,
   Bar,
   Line,
@@ -31,6 +31,7 @@ interface SpendPageProps {
 
 export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
   const [exceptionTab, setExceptionTab] = useState<'ppv' | 'emergency'>('ppv');
+  const [paretoMode, setParetoMode] = useState<'line' | 'bar'>('line');
   const snap = computeFilteredSnapshot(filters);
   const categories = snap.categories;
   const paretoData = getFilteredParetoVendors(filters);
@@ -172,32 +173,66 @@ export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
         </div>
       </div>
 
-      {/* Pareto 80/20 Curve + Approval Levels */}
+      {/* Pareto 80/20 Simple Line / Bar Chart + Approval Levels Cards */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         <div className="surface-card rounded-2xl p-5 xl:col-span-2">
-          <h2 className="font-display text-base font-bold">Pareto 80/20 Vendor Spend Concentration ({filteredVendors.length} Matching Vendors)</h2>
-          <p className="text-xs mb-4" style={{ color: 'var(--text-muted)' }}>
-            Top {top20Cnt} vendors (20% of slice) account for {hasActiveFilters(filters) ? sliceTop20Share : DATA.controlTotals.top20SpendSharePct}% of filtered vendor spend
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 className="font-display text-base font-bold">Pareto 80/20 Vendor Spend Concentration ({filteredVendors.length} Matching Vendors)</h2>
+              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                Top {top20Cnt} vendors (20% of slice) account for {hasActiveFilters(filters) ? sliceTop20Share : DATA.controlTotals.top20SpendSharePct}% of filtered vendor spend
+              </p>
+            </div>
+            <div className="inline-flex p-0.5 rounded-lg border text-[11px]" style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-input)' }}>
+              <button
+                onClick={() => setParetoMode('line')}
+                className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer transition ${paretoMode === 'line' ? 'bg-amber-500 text-white' : 'opacity-75'}`}
+              >
+                Cumulative % Line
+              </button>
+              <button
+                onClick={() => setParetoMode('bar')}
+                className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer transition ${paretoMode === 'bar' ? 'bg-sky-500 text-white' : 'opacity-75'}`}
+              >
+                Vendor Spend Bar
+              </button>
+            </div>
+          </div>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <ComposedChart data={paretoData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
-                <XAxis dataKey="rank" tick={{ fontSize: 10, fill: 'var(--chart-tick)' }} interval={3} />
-                <YAxis yAxisId="left" tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} unit=" Cr" />
-                <YAxis yAxisId="right" orientation="right" domain={[0, 100]} tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} unit="%" />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: 'var(--bg-card)',
-                    borderColor: 'var(--border-strong)',
-                    borderRadius: 12,
-                    color: 'var(--text-primary)',
-                    fontSize: 12,
-                  }}
-                />
-                <Bar yAxisId="left" dataKey="spendCr" name="Vendor Spend (₹ Cr)" fill="#0284c7" radius={[4, 4, 0, 0]} isAnimationActive={false} />
-                <Line yAxisId="right" type="monotone" dataKey="cumSpendPct" name="Cumulative Spend %" stroke="#f59e0b" strokeWidth={2.5} dot={false} isAnimationActive={false} />
-              </ComposedChart>
+              {paretoMode === 'line' ? (
+                <LineChart data={paretoData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                  <XAxis dataKey="rank" tick={{ fontSize: 10, fill: 'var(--chart-tick)' }} interval={3} />
+                  <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} unit="%" />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: 'var(--bg-card)',
+                      borderColor: 'var(--border-strong)',
+                      borderRadius: 12,
+                      color: 'var(--text-primary)',
+                      fontSize: 12,
+                    }}
+                  />
+                  <Line type="monotone" dataKey="cumSpendPct" name="Cumulative Spend %" stroke="#f59e0b" strokeWidth={2.5} dot={{ r: 2 }} isAnimationActive={false} />
+                </LineChart>
+              ) : (
+                <BarChart data={paretoData.slice(0, 20)}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                  <XAxis dataKey="rank" tick={{ fontSize: 10, fill: 'var(--chart-tick)' }} />
+                  <YAxis tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} unit=" Cr" />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: 'var(--bg-card)',
+                      borderColor: 'var(--border-strong)',
+                      borderRadius: 12,
+                      color: 'var(--text-primary)',
+                      fontSize: 12,
+                    }}
+                  />
+                  <Bar dataKey="spendCr" name="Vendor Spend (₹ Cr)" fill="#0284c7" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                </BarChart>
+              )}
             </ResponsiveContainer>
           </div>
         </div>
@@ -222,6 +257,47 @@ export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
               </div>
             ))}
           </div>
+        </div>
+      </div>
+
+      {/* Category x Year Spend Matrix */}
+      <div className="surface-card rounded-2xl p-5">
+        <h2 className="font-display text-base font-bold mb-1">Category × Year Spend Matrix (2024 – 2026)</h2>
+        <p className="text-xs mb-3" style={{ color: 'var(--text-muted)' }}>
+          Annual spend progression across all 12 BOQ procurement categories
+        </p>
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr className="border-b" style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-muted)' }}>
+                <th className="py-2 pr-3 font-semibold">BOQ Category</th>
+                <th className="py-2 px-3 font-semibold">2024 Spend</th>
+                <th className="py-2 px-3 font-semibold">2025 Spend</th>
+                <th className="py-2 px-3 font-semibold">2026 Spend</th>
+                <th className="py-2 px-3 font-semibold">3-Yr Total</th>
+                <th className="py-2 pl-3 font-semibold">Total PPV</th>
+              </tr>
+            </thead>
+            <tbody>
+              {DATA.categories.map((c) => {
+                const y24 = DATA.yearCategory.find((yc) => yc.year === '2024' && yc.category === c.category)?.spendCr ?? 0;
+                const y25 = DATA.yearCategory.find((yc) => yc.year === '2025' && yc.category === c.category)?.spendCr ?? 0;
+                const y26 = DATA.yearCategory.find((yc) => yc.year === '2026' && yc.category === c.category)?.spendCr ?? 0;
+                return (
+                  <tr key={c.category} className="border-b last:border-b-0" style={{ borderColor: 'var(--border-subtle)' }}>
+                    <td className="py-2 pr-3 font-semibold">{c.category}</td>
+                    <td className="py-2 px-3 font-mono-num">{formatCr(y24)}</td>
+                    <td className="py-2 px-3 font-mono-num">{formatCr(y25)}</td>
+                    <td className="py-2 px-3 font-mono-num">{formatCr(y26)}</td>
+                    <td className="py-2 px-3 font-mono-num font-bold text-sky-500">{formatCr(c.spendCr)}</td>
+                    <td className={`py-2 pl-3 font-mono-num font-bold ${c.ppvCr > 1 ? 'text-rose-500' : 'text-amber-500'}`}>
+                      {formatCr(c.ppvCr, true)}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </div>
 
