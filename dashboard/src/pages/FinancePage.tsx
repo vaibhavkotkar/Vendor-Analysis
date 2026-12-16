@@ -8,6 +8,7 @@ import {
   CartesianGrid,
   Tooltip,
   Legend,
+  LabelList,
 } from 'recharts';
 import { Clock, FileWarning, Landmark, ShieldCheck } from 'lucide-react';
 import {
@@ -108,9 +109,13 @@ export const FinancePage: React.FC<FinancePageProps> = ({ filters }) => {
           </p>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={openBuckets}>
+              <BarChart data={openBuckets} margin={{ top: 18 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
-                <XAxis dataKey="bucket" tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} />
+                <XAxis
+                  dataKey="bucket"
+                  tick={{ fontSize: 11, fill: 'var(--chart-tick)' }}
+                  tickFormatter={(v: string) => v.replace(' Days Overdue', 'd Late')}
+                />
                 <YAxis tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} unit=" Cr" />
                 <Tooltip
                   contentStyle={{
@@ -122,8 +127,12 @@ export const FinancePage: React.FC<FinancePageProps> = ({ filters }) => {
                   }}
                 />
                 <Legend />
-                <Bar dataKey="outstandingCr" name="Total Outstanding (₹ Cr)" fill="#38bdf8" radius={[6, 6, 0, 0]} isAnimationActive={false} />
-                <Bar dataKey="msmeOutstandingCr" name="MSME Outstanding (₹ Cr)" fill="#f43f5e" radius={[6, 6, 0, 0]} isAnimationActive={false} />
+                <Bar dataKey="outstandingCr" name="Total Open (₹ Cr)" fill="#38bdf8" radius={[6, 6, 0, 0]} isAnimationActive={false}>
+                  <LabelList dataKey="outstandingCr" position="top" formatter={(v: number) => `₹${v}`} style={{ fontSize: 10, fontWeight: 700, fill: 'var(--text-primary)' }} />
+                </Bar>
+                <Bar dataKey="msmeOutstandingCr" name="MSME Open (₹ Cr)" fill="#f43f5e" radius={[6, 6, 0, 0]} isAnimationActive={false}>
+                  <LabelList dataKey="msmeOutstandingCr" position="top" formatter={(v: number) => `₹${v}`} style={{ fontSize: 10, fontWeight: 700, fill: '#f43f5e' }} />
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -136,10 +145,10 @@ export const FinancePage: React.FC<FinancePageProps> = ({ filters }) => {
           </p>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={discrepancyReasons} layout="vertical" margin={{ left: 10, right: 20 }}>
+              <BarChart data={discrepancyReasons} layout="vertical" margin={{ left: 6, right: 44 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
                 <XAxis type="number" tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} />
-                <YAxis type="category" dataKey="reason" width={165} tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} />
+                <YAxis type="category" dataKey="reason" width={145} tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} />
                 <Tooltip
                   contentStyle={{
                     backgroundColor: 'var(--bg-card)',
@@ -149,7 +158,9 @@ export const FinancePage: React.FC<FinancePageProps> = ({ filters }) => {
                     fontSize: 12,
                   }}
                 />
-                <Bar dataKey="count" name="Flagged Invoices" fill="#f59e0b" radius={[0, 6, 6, 0]} isAnimationActive={false} />
+                <Bar dataKey="count" name="Flagged Invoices" fill="#f59e0b" radius={[0, 6, 6, 0]} isAnimationActive={false}>
+                  <LabelList dataKey="count" position="right" style={{ fontSize: 11, fontWeight: 700, fill: 'var(--text-primary)' }} />
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>

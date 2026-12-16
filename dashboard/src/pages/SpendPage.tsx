@@ -10,6 +10,8 @@ import {
   CartesianGrid,
   Tooltip,
   Cell,
+  LabelList,
+  ReferenceLine,
 } from 'recharts';
 import { AlertOctagon, Download, Flame, Layers } from 'lucide-react';
 import {
@@ -24,6 +26,21 @@ import {
   matchesDateStr,
 } from '../data/dataService';
 import type { GlobalFilters } from '../types/analytics';
+
+const SHORT_CAT: Record<string, string> = {
+  'Steel & TMT Bars': 'Steel & TMT',
+  'Cement & Ready-Mix Concrete': 'Cement & RMC',
+  'Aggregates, Sand & Bricks': 'Aggregates & Sand',
+  'Electrical & Plumbing (MEP)': 'MEP (Elec/Plumb)',
+  'Civil & Earthwork Subcontractor': 'Civil & Earthwork',
+  'HVAC & Fire Fighting': 'HVAC & Fire',
+  'Aluminum, Glass & Facade': 'Aluminum & Facade',
+  'Equipment Rental & Formwork': 'Equipment Rental',
+  'Paint, Waterproofing & Finishing': 'Paint & Finishing',
+  'Tiles, Marble & Flooring': 'Tiles & Flooring',
+  'Wood, Carpentry & Doors': 'Wood & Doors',
+  'Structural Steel Fabrication': 'Structural Steel',
+};
 
 interface SpendPageProps {
   filters: GlobalFilters;
@@ -106,15 +123,15 @@ export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
           </div>
           <div className="h-80">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={categories} layout="vertical" margin={{ left: 10, right: 20 }}>
+              <BarChart data={categories} layout="vertical" margin={{ left: 6, right: 54 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
                 <XAxis type="number" tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} unit=" Cr" />
                 <YAxis
                   type="category"
                   dataKey="category"
-                  width={150}
+                  width={126}
                   tick={{ fontSize: 11, fill: 'var(--chart-tick)' }}
-                  tickFormatter={(v: string) => (v.length > 22 ? v.slice(0, 20) + '…' : v)}
+                  tickFormatter={(v: string) => SHORT_CAT[v] || v}
                 />
                 <Tooltip
                   contentStyle={{
@@ -125,7 +142,9 @@ export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
                     fontSize: 12,
                   }}
                 />
-                <Bar dataKey="spendCr" name="PO Spend (₹ Cr)" fill="#38bdf8" radius={[0, 6, 6, 0]} isAnimationActive={false} />
+                <Bar dataKey="spendCr" name="PO Spend (₹ Cr)" fill="#38bdf8" radius={[0, 6, 6, 0]} isAnimationActive={false}>
+                  <LabelList dataKey="spendCr" position="right" formatter={(v: number) => `₹${v}`} style={{ fontSize: 10, fontWeight: 700, fill: 'var(--text-primary)' }} />
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -141,15 +160,15 @@ export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
           </div>
           <div className="h-80">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={[...categories].sort((a, b) => b.ppvCr - a.ppvCr)} layout="vertical" margin={{ left: 10, right: 20 }}>
+              <BarChart data={[...categories].sort((a, b) => b.ppvCr - a.ppvCr)} layout="vertical" margin={{ left: 6, right: 54 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
                 <XAxis type="number" tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} unit=" Cr" />
                 <YAxis
                   type="category"
                   dataKey="category"
-                  width={150}
+                  width={126}
                   tick={{ fontSize: 11, fill: 'var(--chart-tick)' }}
-                  tickFormatter={(v: string) => (v.length > 22 ? v.slice(0, 20) + '…' : v)}
+                  tickFormatter={(v: string) => SHORT_CAT[v] || v}
                 />
                 <Tooltip
                   contentStyle={{
@@ -161,6 +180,7 @@ export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
                   }}
                 />
                 <Bar dataKey="ppvCr" name="PPV Leakage (₹ Cr)" radius={[0, 6, 6, 0]} isAnimationActive={false}>
+                  <LabelList dataKey="ppvCr" position="right" formatter={(v: number) => `${v > 0 ? '+' : ''}₹${v}`} style={{ fontSize: 10, fontWeight: 700, fill: 'var(--text-primary)' }} />
                   {[...categories]
                     .sort((a, b) => b.ppvCr - a.ppvCr)
                     .map((entry, idx) => (
@@ -214,10 +234,11 @@ export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
                       fontSize: 12,
                     }}
                   />
+                  <ReferenceLine y={80} stroke="#10b981" strokeDasharray="4 4" label={{ value: '80% Target', position: 'insideTopRight', fill: '#10b981', fontSize: 10 }} />
                   <Line type="monotone" dataKey="cumSpendPct" name="Cumulative Spend %" stroke="#f59e0b" strokeWidth={2.5} dot={{ r: 2 }} isAnimationActive={false} />
                 </LineChart>
               ) : (
-                <BarChart data={paretoData.slice(0, 20)}>
+                <BarChart data={paretoData.slice(0, 15)} margin={{ top: 18 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
                   <XAxis dataKey="rank" tick={{ fontSize: 10, fill: 'var(--chart-tick)' }} />
                   <YAxis tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} unit=" Cr" />
@@ -230,7 +251,9 @@ export const SpendPage: React.FC<SpendPageProps> = ({ filters }) => {
                       fontSize: 12,
                     }}
                   />
-                  <Bar dataKey="spendCr" name="Vendor Spend (₹ Cr)" fill="#0284c7" radius={[4, 4, 0, 0]} isAnimationActive={false} />
+                  <Bar dataKey="spendCr" name="Vendor Spend (₹ Cr)" fill="#0284c7" radius={[4, 4, 0, 0]} isAnimationActive={false}>
+                    <LabelList dataKey="spendCr" position="top" style={{ fontSize: 9, fontWeight: 700, fill: 'var(--text-primary)' }} />
+                  </Bar>
                 </BarChart>
               )}
             </ResponsiveContainer>

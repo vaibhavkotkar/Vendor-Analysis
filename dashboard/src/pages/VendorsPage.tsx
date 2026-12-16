@@ -8,6 +8,7 @@ import {
   CartesianGrid,
   Tooltip,
   Cell,
+  LabelList,
 } from 'recharts';
 import { Award, Search, ShieldAlert, X, Download } from 'lucide-react';
 import { DATA, formatCr, getFilteredVendors, getFilteredDefectReasons, computeFilteredSnapshot } from '../data/dataService';
@@ -130,12 +131,12 @@ export const VendorsPage: React.FC<VendorsPageProps> = ({ filters }) => {
             </p>
           </div>
         </div>
-        <div className="h-56">
+        <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={defectReasons}>
+            <BarChart data={defectReasons} layout="vertical" margin={{ left: 6, right: 54 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
-              <XAxis dataKey="reason" tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} />
-              <YAxis tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} />
+              <XAxis type="number" tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} />
+              <YAxis type="category" dataKey="reason" width={160} tick={{ fontSize: 11, fill: 'var(--chart-tick)' }} />
               <Tooltip
                 contentStyle={{
                   backgroundColor: 'var(--bg-card)',
@@ -145,7 +146,8 @@ export const VendorsPage: React.FC<VendorsPageProps> = ({ filters }) => {
                   fontSize: 12,
                 }}
               />
-              <Bar dataKey="rejectedQty" name="Rejected Qty" radius={[6, 6, 0, 0]} isAnimationActive={false}>
+              <Bar dataKey="rejectedQty" name="Rejected Qty" radius={[0, 6, 6, 0]} isAnimationActive={false}>
+                <LabelList dataKey="rejectedQty" position="right" formatter={(v: number) => v.toLocaleString('en-IN')} style={{ fontSize: 11, fontWeight: 700, fill: 'var(--text-primary)' }} />
                 {defectReasons.map((_, i) => (
                   <Cell key={i} fill={['#f43f5e', '#f59e0b', '#fb7185', '#38bdf8', '#a78bfa', '#10b981'][i % 6]} />
                 ))}
